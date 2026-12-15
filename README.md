@@ -33,17 +33,19 @@ providers and clients.
 
 ### Commands
 
-| Task                         | Command                   | Notes                                                       |
-| ---------------------------- | ------------------------- | ----------------------------------------------------------- |
-| Install                      | `npm ci`                  | Clean install from the lockfile                             |
-| Dev server (with Mirage API) | `npm run dev`             | Vite on <http://localhost:5173>; `-- --port <n>` to change  |
-| Type check + build           | `npm run build`           | `tsc` then `vite build` into `dist/`                        |
-| Preview production build     | `npm run preview`         | Serves `dist/`                                              |
-| Lint                         | `npm run lint`            | ESLint, zero warnings allowed                               |
-| Format                       | `npm run format`          | Prettier (write); staged `*.ts(x)` are formatted on commit  |
-| End-to-end tests             | `npm test`                | Playwright; starts Vite on port 5101 (`E2E_PORT` to change) |
-| Storybook                    | `npm run storybook`       | <http://localhost:6006>                                     |
-| Static Storybook             | `npm run build-storybook` | Output in `storybook-static/`                               |
+| Task                         | Command                      | Notes                                                       |
+| ---------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| Install                      | `npm ci`                     | Clean install from the lockfile                             |
+| Dev server (with Mirage API) | `npm run dev`                | Vite on <http://localhost:5173>; `-- --port <n>` to change  |
+| Type check + build           | `npm run build`              | `tsc` then `vite build` into `dist/`                        |
+| Preview production build     | `npm run preview`            | Serves `dist/`                                              |
+| Lint                         | `npm run lint`               | ESLint, zero warnings allowed                               |
+| Format                       | `npm run format`             | Prettier (write); staged `*.ts(x)` are formatted on commit  |
+| End-to-end tests             | `npm test`                   | Playwright; starts Vite on port 5101 (`E2E_PORT` to change) |
+| Storybook                    | `npm run storybook`          | <http://localhost:6006>                                     |
+| Static Storybook             | `npm run build-storybook`    | Output in `storybook-static/`                               |
+| Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)     |
+| Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                     |
 
 The mock API (Mirage) only starts when `NODE_ENV` is `development`; there is no real backend yet.
 

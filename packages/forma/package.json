@@ -1,0 +1,30 @@
+{
+  "name": "@forma/ui",
+  "version": "0.1.0",
+  "description": "Forma design tokens and UI primitives shared by the reservation, pokedex and bookverse apps.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./tokens.css": "./dist/tokens.css",
+    "./tokens.json": "./dist/tokens.json",
+    "./native/tokens": {
+      "types": "./dist/native/tokens.d.ts",
+      "default": "./dist/native/tokens.js"
+    }
+  },
+  "scripts": {
+    "build:tokens": "vite-node scripts/build-tokens.ts",
+    "build": "npm run build:tokens",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.33",
+    "typescript": "^5.4.5",
+    "vite-node": "^2.1.8",
+    "vitest": "^2.1.8"
+  }
+}
