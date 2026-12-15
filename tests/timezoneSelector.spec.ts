@@ -1,4 +1,4 @@
-import { expect, loginAs, test } from './fixtures';
+import { dayOfMonth, expect, loginAs, test } from './fixtures';
 
 test.describe('TimeZoneSelector', () => {
   test.beforeEach(async ({ page }) => {
@@ -27,5 +27,26 @@ test.describe('TimeZoneSelector', () => {
     await page.keyboard.press('Enter');
     await expect(select).toHaveText('CST');
     await expect(select).toBeFocused();
+  });
+
+  test('shows client slots in the selected time zone', async ({ page }) => {
+    await page.getByRole('link', { name: 'Demo Client' }).click();
+    await expect(page).toHaveURL(/\/client$/);
+    await page
+      .getByRole('gridcell', { name: dayOfMonth(2), exact: true })
+      .click();
+
+    // Provider A works 08:00-15:00 Pacific on that day.
+    const slots = page.getByRole('button', { name: /^\d\d:\d\d - \d\d:\d\d/ });
+    await expect(slots.first()).toHaveText('08:00 - 08:15');
+    await expect(slots.last()).toHaveText('14:45 - 15:00');
+
+    const select = page.getByRole('combobox', { name: /^Time zone/ });
+    await select.click();
+    await page.getByRole('option', { name: 'EST' }).click();
+
+    // Same working hours, shown three hours later in New York.
+    await expect(slots.first()).toHaveText('11:00 - 11:15');
+    await expect(slots.last()).toHaveText('17:45 - 18:00');
   });
 });
