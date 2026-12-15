@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Box, IconButton, Typography } from '@mui/material';
 import {
   ArrowBack,
@@ -42,16 +42,10 @@ const CalendarMobile: React.FC<TCalendarMobileProps> = ({
   minDate,
 }) => {
   const { selectedDate, setSelectedDate } = useDay();
-  const [allowPreviousDay, setAllowPreviousDay] = useState(true);
-
-  useEffect(() => {
-    // Show previous day only if selected date is after today and minDate is set. That means no restrictions.
-    if (selectedDate && minDate) {
-      setAllowPreviousDay(
-        selectedDate.isAfter(dayjs().add(1, 'day').startOf('day'))
-      );
-    }
-  }, [selectedDate, minDate]);
+  // Stepping back is allowed while the previous day is not before minDate.
+  const allowPreviousDay =
+    !!selectedDate &&
+    (!minDate || !selectedDate.subtract(1, 'day').isBefore(minDate, 'day'));
 
   const handlePreviousDay = () => {
     setSelectedDate(selectedDate.subtract(1, 'day'));
@@ -68,19 +62,23 @@ const CalendarMobile: React.FC<TCalendarMobileProps> = ({
     <Box display="flex" flexDirection="column" alignItems="center">
       <Box display="flex" alignItems="center" justifyContent="center">
         {allowPreviousDay && (
-          <IconButton onClick={handlePreviousDay}>
+          <IconButton aria-label="Previous day" onClick={handlePreviousDay}>
             <ArrowBack />
           </IconButton>
         )}
         <Typography variant="h6" sx={{ mx: 2 }}>
           {selectedDate.format('MMMM DD, YYYY')}
         </Typography>
-        <IconButton onClick={handleNextDay}>
+        <IconButton aria-label="Next day" onClick={handleNextDay}>
           <ArrowForward />
         </IconButton>
       </Box>
       <Box display="flex" alignItems="center" justifyContent="center" m={0}>
-        <IconButton onClick={handleToggleExpand}>
+        <IconButton
+          aria-label={expanded ? 'Collapse calendar' : 'Expand calendar'}
+          aria-expanded={expanded}
+          onClick={handleToggleExpand}
+        >
           {expanded ? <ExpandLess /> : <ExpandMore />}
         </IconButton>
       </Box>

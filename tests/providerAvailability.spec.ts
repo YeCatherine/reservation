@@ -36,4 +36,23 @@ test.describe('Provider availability', () => {
     );
     await expect(page.getByRole('button', { name: 'Update' })).toBeVisible();
   });
+
+  test('does not offer days before today', async ({ page }) => {
+    await expect(
+      page.getByRole('gridcell', { name: dayOfMonth(-1), exact: true })
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('gridcell', { name: dayOfMonth(0), exact: true })
+    ).toBeEnabled();
+
+    // Tomorrow is preselected; stepping back reaches today and stops there.
+    await expect(page.getByText('June 11, 2026')).toBeVisible();
+    await page.getByRole('button', { name: 'Previous day' }).click();
+    await expect(page.getByText('June 10, 2026')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Previous day' })
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Next day' }).click();
+    await expect(page.getByText('June 11, 2026')).toBeVisible();
+  });
 });

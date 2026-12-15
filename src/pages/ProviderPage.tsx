@@ -68,7 +68,11 @@ const ProviderPage: React.FC = () => {
       <LocalizationProvider dateAdapter={AdapterDayjs}>
         <Grid container spacing={2}>
           <Grid item lg={6} md={12} sm={12} xs={12}>
-            <CommonCalendar schedules={schedules} minDate={null} />
+            {/* Availability can only be offered from today onwards. */}
+            <CommonCalendar
+              schedules={schedules}
+              minDate={dayjs().startOf('day')}
+            />
           </Grid>
           <Grid item lg={6} md={12} sm={12} xs={12}>
             <DateTimeRangePicker />
