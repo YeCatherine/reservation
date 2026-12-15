@@ -42,6 +42,7 @@ providers and clients.
 | Lint                         | `npm run lint`               | ESLint, zero warnings allowed                               |
 | Format                       | `npm run format`             | Prettier (write); staged `*.ts(x)` are formatted on commit  |
 | End-to-end tests             | `npm test`                   | Playwright; starts Vite on port 5101 (`E2E_PORT` to change) |
+| Unit tests (app)             | `npm run test:unit`          | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles` |
 | Storybook                    | `npm run storybook`          | <http://localhost:6006>                                     |
 | Static Storybook             | `npm run build-storybook`    | Output in `storybook-static/`                               |
 | Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)     |
