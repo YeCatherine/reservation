@@ -10,7 +10,8 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": ["tokens", "src", "scripts", "test", "vitest.config.ts"]
+  "include": ["tokens", "src", "scripts", "test", "vitest.config.ts", "vite.lib.config.ts"]
 }

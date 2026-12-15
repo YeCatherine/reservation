@@ -3,28 +3,56 @@
   "version": "0.1.0",
   "description": "Forma design tokens and UI primitives shared by the reservation, pokedex and bookverse apps.",
   "type": "module",
+  "main": "./dist/web/index.cjs",
+  "module": "./dist/web/index.js",
+  "types": "./dist/types/src/web/index.d.ts",
+  "sideEffects": [
+    "*.css"
+  ],
   "license": "UNLICENSED",
   "files": [
     "dist"
   ],
   "exports": {
+    ".": {
+      "types": "./dist/types/src/web/index.d.ts",
+      "import": "./dist/web/index.js",
+      "require": "./dist/web/index.cjs"
+    },
+    "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",
     "./tokens.json": "./dist/tokens.json",
     "./native/tokens": {
       "types": "./dist/native/tokens.d.ts",
       "default": "./dist/native/tokens.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "scripts": {
     "build:tokens": "vite-node scripts/build-tokens.ts",
-    "build": "npm run build:tokens",
+    "build:web": "vite build -c vite.lib.config.ts && tsc -p tsconfig.build.json",
+    "build": "npm run build:tokens && npm run build:web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^14.3.1",
+    "@testing-library/user-event": "^14.5.2",
     "@types/node": "^18.19.33",
+    "@types/react": "^18.3.2",
+    "@types/react-dom": "^18.3.0",
+    "axe-core": "^4.10.2",
+    "jsdom": "^25.0.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^5.4.5",
+    "vite": "^5.2.11",
     "vite-node": "^2.1.8",
     "vitest": "^2.1.8"
+  },
+  "peerDependencies": {
+    "react": ">=17",
+    "react-dom": ">=17"
   }
 }

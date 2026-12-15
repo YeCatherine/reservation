@@ -1,0 +1,37 @@
+import { useEffect, useRef } from 'react';
+import type { CheckboxProps } from '../contracts';
+import { useFormaId } from './useFormaId';
+
+/** Native checkbox; `indeterminate` maps to aria-checked="mixed". */
+export function Checkbox({
+  label,
+  checked,
+  defaultChecked,
+  onCheckedChange,
+  disabled,
+  indeterminate = false,
+}: CheckboxProps) {
+  const id = useFormaId();
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <div className="forma-checkbox">
+      <input
+        ref={ref}
+        id={id}
+        type="checkbox"
+        className="forma-checkbox-input forma-focusable"
+        checked={checked}
+        defaultChecked={defaultChecked}
+        disabled={disabled}
+        aria-checked={indeterminate ? 'mixed' : undefined}
+        onChange={(event) => onCheckedChange?.(event.target.checked)}
+      />
+      <label className="forma-checkbox-label" htmlFor={id}>
+        {label}
+      </label>
+    </div>
+  );
+}

@@ -1,0 +1,531 @@
+/*
+ * @forma/ui web component styles. Every value comes from a --forma-* custom
+ * property defined in tokens.css; import both:
+ *   import '@forma/ui/tokens.css';
+ *   import '@forma/ui/styles.css';
+ */
+
+.forma-root {
+  background: var(--forma-color-canvas);
+  color: var(--forma-color-text);
+  font-family: var(--forma-font-body);
+  font-size: var(--forma-font-size-md);
+  line-height: var(--forma-font-line-height-normal);
+}
+
+.forma-portal {
+  background: transparent;
+}
+
+/* Visible focus: 2px ring with 2px offset, keyboard focus only. */
+.forma-focusable:focus {
+  outline: none;
+}
+.forma-focusable:focus-visible {
+  outline: var(--forma-component-focus-ring-width) solid
+    var(--forma-component-focus-ring-color);
+  outline-offset: var(--forma-component-focus-ring-offset);
+}
+
+/* Button */
+.forma-button,
+.forma-icon-button {
+  --_bg: var(--forma-component-button-primary-bg);
+  --_bg-hover: var(--forma-component-button-primary-bg-hover);
+  --_fg: var(--forma-component-button-primary-fg);
+  --_border: var(--forma-component-button-primary-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--forma-component-button-gap);
+  border: 1px solid var(--_border);
+  border-radius: var(--forma-component-button-radius);
+  background: var(--_bg);
+  color: var(--_fg);
+  font: inherit;
+  font-weight: var(--forma-component-button-font-weight);
+  cursor: pointer;
+  transition: background-color var(--forma-motion-duration-fast)
+    var(--forma-motion-easing);
+}
+.forma-button {
+  min-height: var(--forma-component-button-height-md);
+  padding-inline: var(--forma-component-button-padding-x-md);
+  font-size: var(--forma-component-button-font-size-md);
+}
+.forma-button[data-size='sm'] {
+  min-height: var(--forma-component-button-height-sm);
+  padding-inline: var(--forma-component-button-padding-x-sm);
+  font-size: var(--forma-component-button-font-size-sm);
+}
+.forma-button[data-size='lg'] {
+  min-height: var(--forma-component-button-height-lg);
+  padding-inline: var(--forma-component-button-padding-x-lg);
+  font-size: var(--forma-component-button-font-size-lg);
+}
+/* Small visual sizes still get a full-size pointer target. */
+.forma-button[data-size='sm'],
+.forma-icon-button[data-size='sm'] {
+  position: relative;
+}
+.forma-button[data-size='sm']::after,
+.forma-icon-button[data-size='sm']::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  min-width: max(100%, var(--forma-component-button-min-target));
+  min-height: var(--forma-component-button-min-target);
+  transform: translate(-50%, -50%);
+}
+.forma-button:hover:not(:disabled):not([aria-disabled='true']),
+.forma-icon-button:hover:not(:disabled) {
+  background: var(--_bg-hover);
+}
+.forma-button:disabled,
+.forma-icon-button:disabled,
+.forma-button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+[data-variant='secondary'].forma-button,
+[data-variant='secondary'].forma-icon-button {
+  --_bg: var(--forma-component-button-secondary-bg);
+  --_bg-hover: var(--forma-component-button-secondary-bg-hover);
+  --_fg: var(--forma-component-button-secondary-fg);
+  --_border: var(--forma-component-button-secondary-border);
+}
+[data-variant='ghost'].forma-button,
+[data-variant='ghost'].forma-icon-button {
+  --_bg: var(--forma-component-button-ghost-bg);
+  --_bg-hover: var(--forma-component-button-ghost-bg-hover);
+  --_fg: var(--forma-component-button-ghost-fg);
+  --_border: var(--forma-component-button-ghost-border);
+}
+[data-variant='danger'].forma-button,
+[data-variant='danger'].forma-icon-button {
+  --_bg: var(--forma-component-button-danger-bg);
+  --_bg-hover: var(--forma-component-button-danger-bg-hover);
+  --_fg: var(--forma-component-button-danger-fg);
+  --_border: var(--forma-component-button-danger-border);
+}
+.forma-button-icon,
+.forma-icon {
+  display: inline-flex;
+}
+.forma-icon-button {
+  width: var(--forma-component-icon-button-size-md);
+  height: var(--forma-component-icon-button-size-md);
+  padding: 0;
+  border-radius: var(--forma-component-icon-button-radius);
+  font-size: var(--forma-component-icon-button-icon-size-md);
+}
+.forma-icon-button[data-size='sm'] {
+  width: var(--forma-component-icon-button-size-sm);
+  height: var(--forma-component-icon-button-size-sm);
+  font-size: var(--forma-component-icon-button-icon-size-sm);
+}
+.forma-icon-button[data-size='lg'] {
+  width: var(--forma-component-icon-button-size-lg);
+  height: var(--forma-component-icon-button-size-lg);
+  font-size: var(--forma-component-icon-button-icon-size-lg);
+}
+.forma-spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: forma-spin calc(var(--forma-motion-duration-slow) * 3) linear
+    infinite;
+}
+@keyframes forma-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Fields */
+.forma-field {
+  display: grid;
+  gap: var(--forma-space-1);
+}
+.forma-field-label {
+  font-size: var(--forma-component-input-label-size);
+  font-weight: var(--forma-font-weight-medium);
+}
+.forma-field-hint {
+  margin: 0;
+  color: var(--forma-component-input-hint-color);
+  font-size: var(--forma-font-size-sm);
+}
+.forma-field-error {
+  margin: 0;
+  color: var(--forma-component-input-error-color);
+  font-size: var(--forma-font-size-sm);
+}
+.forma-input,
+.forma-select {
+  min-height: var(--forma-component-input-height);
+  padding-inline: var(--forma-component-input-padding-x);
+  border: 1px solid var(--forma-component-input-border);
+  border-radius: var(--forma-component-input-radius);
+  background: var(--forma-component-input-bg);
+  color: var(--forma-component-input-fg);
+  font: inherit;
+}
+.forma-select {
+  min-height: var(--forma-component-select-height);
+  border-color: var(--forma-component-select-border);
+  background: var(--forma-component-select-bg);
+  color: var(--forma-component-select-fg);
+}
+.forma-input::placeholder {
+  color: var(--forma-component-input-placeholder);
+}
+.forma-input:focus-visible,
+.forma-select:focus-visible {
+  border-color: var(--forma-component-input-border-focus);
+}
+[data-invalid] > .forma-input,
+[data-invalid] > .forma-select {
+  border-color: var(--forma-component-input-border-error);
+}
+.forma-input:disabled,
+.forma-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Checkbox */
+.forma-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forma-component-checkbox-gap);
+  min-height: var(--forma-component-checkbox-min-target);
+}
+.forma-checkbox-input {
+  width: var(--forma-component-checkbox-size);
+  height: var(--forma-component-checkbox-size);
+  margin: 0;
+  accent-color: var(--forma-component-checkbox-checked-bg);
+  border-radius: var(--forma-component-checkbox-radius);
+}
+
+/* Tabs */
+.forma-tablist {
+  display: flex;
+  gap: var(--forma-component-tabs-gap);
+  border-bottom: 1px solid var(--forma-color-border);
+}
+.forma-tab {
+  min-height: var(--forma-component-tabs-height);
+  padding: 0;
+  border: 0;
+  border-bottom: var(--forma-component-tabs-indicator-height) solid transparent;
+  background: none;
+  color: var(--forma-component-tabs-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--forma-motion-duration-fast) var(--forma-motion-easing);
+}
+.forma-tab[aria-selected='true'] {
+  border-bottom-color: var(--forma-component-tabs-indicator-color);
+  color: var(--forma-component-tabs-fg-selected);
+  font-weight: var(--forma-font-weight-semibold);
+}
+.forma-tab:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.forma-tabpanel {
+  padding-block: var(--forma-space-4);
+}
+
+/* Chip */
+.forma-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--forma-component-chip-height);
+  border: 1px solid var(--forma-component-chip-border);
+  border-radius: var(--forma-component-chip-radius);
+  background: var(--forma-component-chip-bg);
+  color: var(--forma-component-chip-fg);
+}
+.forma-chip[data-selected] {
+  border-color: var(--forma-component-chip-selected-border);
+  background: var(--forma-component-chip-selected-bg);
+  color: var(--forma-component-chip-selected-fg);
+}
+.forma-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--forma-space-1);
+  min-height: var(--forma-component-chip-height);
+  padding-inline: var(--forma-component-chip-padding-x);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+button.forma-chip-main,
+.forma-chip-remove {
+  position: relative;
+  cursor: pointer;
+}
+button.forma-chip-main::after,
+.forma-chip-remove::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  min-width: max(100%, var(--forma-component-chip-min-target));
+  min-height: var(--forma-component-chip-min-target);
+  transform: translate(-50%, -50%);
+}
+.forma-chip-remove {
+  min-width: var(--forma-component-chip-height);
+  min-height: var(--forma-component-chip-height);
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* Card */
+.forma-card {
+  padding: var(--forma-component-card-padding);
+  border: 1px solid var(--forma-component-card-border);
+  border-radius: var(--forma-component-card-radius);
+  background: var(--forma-component-card-bg);
+  box-shadow: var(--forma-component-card-shadow);
+}
+.forma-card[data-interactive] {
+  transition: box-shadow var(--forma-motion-duration) var(--forma-motion-easing);
+}
+.forma-card[data-interactive]:hover,
+.forma-card[data-interactive]:focus-within {
+  box-shadow: var(--forma-component-card-shadow-hover);
+}
+
+/* Dialog and sheet */
+.forma-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--forma-space-4);
+  background: var(--forma-component-dialog-overlay);
+  animation: forma-fade var(--forma-motion-duration) var(--forma-motion-easing);
+}
+.forma-overlay[data-variant='sheet'] {
+  align-items: end;
+  padding: 0;
+}
+.forma-dialog {
+  width: 100%;
+  max-width: var(--forma-component-dialog-max-width);
+  max-height: calc(100vh - 2 * var(--forma-space-4));
+  overflow: auto;
+  padding: var(--forma-component-dialog-padding);
+  border-radius: var(--forma-component-dialog-radius);
+  background: var(--forma-component-dialog-bg);
+  color: var(--forma-color-text);
+  box-shadow: var(--forma-component-dialog-shadow);
+}
+.forma-dialog:focus {
+  outline: none;
+}
+.forma-dialog[data-variant='sheet'] {
+  max-width: none;
+  padding: var(--forma-component-sheet-padding);
+  border-radius: var(--forma-component-sheet-radius)
+    var(--forma-component-sheet-radius) 0 0;
+  background: var(--forma-component-sheet-bg);
+  animation: forma-rise var(--forma-motion-duration) var(--forma-motion-easing);
+}
+.forma-sheet-handle {
+  width: var(--forma-component-sheet-handle-width);
+  height: var(--forma-component-sheet-handle-height);
+  margin: 0 auto var(--forma-space-3);
+  border-radius: var(--forma-radius-pill);
+  background: var(--forma-component-sheet-handle-color);
+}
+.forma-dialog-title {
+  margin: 0 0 var(--forma-space-2);
+  font-family: var(--forma-font-heading);
+  font-size: var(--forma-font-size-xl);
+}
+.forma-dialog-description {
+  margin: 0 0 var(--forma-space-4);
+  color: var(--forma-color-text-muted);
+}
+@keyframes forma-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes forma-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Toast */
+.forma-toast-region {
+  position: fixed;
+  inset: auto var(--forma-space-4) var(--forma-space-4) auto;
+  z-index: 1000;
+  display: grid;
+  gap: var(--forma-space-2);
+}
+.forma-toast-list {
+  display: grid;
+  gap: var(--forma-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.forma-toast {
+  display: flex;
+  align-items: start;
+  gap: var(--forma-space-3);
+  min-width: var(--forma-component-toast-min-width);
+  max-width: var(--forma-component-toast-max-width);
+  padding: var(--forma-component-toast-padding);
+  border: 1px solid var(--forma-component-toast-border);
+  border-inline-start-width: 4px;
+  border-radius: var(--forma-component-toast-radius);
+  background: var(--forma-component-toast-bg);
+  color: var(--forma-component-toast-fg);
+  box-shadow: var(--forma-component-toast-shadow);
+  animation: forma-fade var(--forma-motion-duration) var(--forma-motion-easing);
+}
+.forma-toast[data-tone='info'] {
+  border-inline-start-color: var(--forma-color-info);
+}
+.forma-toast[data-tone='success'] {
+  border-inline-start-color: var(--forma-color-success);
+}
+.forma-toast[data-tone='warning'] {
+  border-inline-start-color: var(--forma-color-warning);
+}
+.forma-toast[data-tone='danger'] {
+  border-inline-start-color: var(--forma-color-danger);
+}
+.forma-toast-body {
+  flex: 1;
+}
+.forma-toast-title {
+  margin: 0;
+  font-weight: var(--forma-font-weight-semibold);
+}
+.forma-toast-description {
+  margin: var(--forma-space-1) 0 0;
+  color: var(--forma-color-text-muted);
+}
+.forma-toast-action,
+.forma-toast-close {
+  min-width: var(--forma-target-web);
+  min-height: var(--forma-target-web);
+  border: 0;
+  border-radius: var(--forma-radius-control);
+  background: none;
+  color: var(--forma-color-accent-text);
+  font: inherit;
+  font-weight: var(--forma-font-weight-semibold);
+  cursor: pointer;
+}
+.forma-toast-close {
+  color: var(--forma-color-text-muted);
+}
+
+/* Progress and skeleton */
+.forma-progress {
+  position: relative;
+  overflow: hidden;
+  height: var(--forma-component-progress-height);
+  border-radius: var(--forma-component-progress-radius);
+  background: var(--forma-component-progress-track);
+}
+.forma-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--forma-component-progress-fill);
+  transition: width var(--forma-motion-duration) var(--forma-motion-easing);
+}
+.forma-progress[data-indeterminate] .forma-progress-fill {
+  width: 40%;
+  animation: forma-indeterminate calc(var(--forma-motion-duration-slow) * 4)
+    var(--forma-motion-easing) infinite;
+}
+@keyframes forma-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.forma-skeleton {
+  display: block;
+  border-radius: var(--forma-component-skeleton-radius);
+  background: linear-gradient(
+    90deg,
+    var(--forma-component-skeleton-base) 25%,
+    var(--forma-component-skeleton-highlight) 50%,
+    var(--forma-component-skeleton-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: forma-shimmer calc(var(--forma-motion-duration-slow) * 5) linear
+    infinite;
+}
+@keyframes forma-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* States kit */
+.forma-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--forma-space-3);
+  padding: var(--forma-space-8) var(--forma-space-4);
+  text-align: center;
+}
+.forma-state[data-kind='loading'] {
+  justify-items: stretch;
+}
+.forma-state-title {
+  margin: 0;
+  font-family: var(--forma-font-heading);
+  font-size: var(--forma-font-size-lg);
+}
+.forma-state-description {
+  margin: 0;
+  color: var(--forma-color-text-muted);
+}
+.forma-offline-banner {
+  margin: 0;
+  padding: var(--forma-space-3) var(--forma-space-4);
+  background: var(--forma-color-warning-subtle);
+  color: var(--forma-color-warning);
+  font-weight: var(--forma-font-weight-medium);
+}
+
+/*
+ * Reduced motion: tokens.css already zeroes the durations; looping
+ * animations are stopped here because a 0ms loop would flicker.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .forma-spinner,
+  .forma-skeleton,
+  .forma-progress[data-indeterminate] .forma-progress-fill,
+  .forma-overlay,
+  .forma-dialog,
+  .forma-dialog[data-variant='sheet'],
+  .forma-toast {
+    animation: none;
+  }
+}

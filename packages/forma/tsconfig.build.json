@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist/types",
+    "rootDir": ".",
+    "types": []
+  },
+  "include": ["src/web", "src/contracts", "tokens/semantic.ts", "tokens/primitive.ts"]
+}
