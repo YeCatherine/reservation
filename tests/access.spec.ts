@@ -25,3 +25,14 @@ test.describe('Access control', () => {
     ).toBeVisible();
   });
 });
+
+test.describe('Unknown routes', () => {
+  test('shows a not-found page with a way back', async ({ page }) => {
+    await page.goto('/does-not-exist');
+    await expect(
+      page.getByRole('heading', { name: 'Page not found' })
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Go to login' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});

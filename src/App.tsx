@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import ProviderPage from './pages/ProviderPage';
 import ClientPage from './pages/ClientPage';
+import NotFound from './pages/NotFound';
 import Login from './components/Auth/Login.tsx';
 import LayoutWrapper from './components/ui/LayoutWrapper.tsx';
 import './App.css';
@@ -19,6 +20,7 @@ const App: React.FC = () => {
           <Route path="/provider" element={<ProviderPage />} />
           <Route path="/client" element={<ClientPage />} />
           <Route path="/login" element={<Login />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         <ToastContainer autoClose={500} />
       </LayoutWrapper>
