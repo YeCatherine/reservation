@@ -1,78 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, loginAs, test } from './fixtures';
 
 test.describe('TimeZoneSelector', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/provider');
+    await loginAs(page, 'provider');
   });
 
-  test('should render the TimeZoneSelector and allow timezone selection', async ({
-    page,
-  }) => {
-    const selector = 'div.MuiSelect-select';
+  test('lists the supported time zones and selects one', async ({ page }) => {
+    const select = page.locator('div.MuiSelect-select');
+    await expect(select).toHaveText('PST');
 
-    // Check for existence of key elements
-    const selectLocator = page.locator(selector);
-    const exists = await selectLocator.count();
-
-    if (exists === 0) {
-      await page.screenshot({
-        path: 'screenshot-no-element.png',
-        fullPage: true,
-      });
-      throw new Error('TimeZoneSelector element not found');
+    await select.click();
+    for (const option of ['PST', 'CST', 'EST', 'UTC']) {
+      await expect(page.getByRole('option', { name: option })).toBeVisible();
     }
 
-    // Ensure the selector is rendered
-    try {
-      await expect(selectLocator).toBeVisible({ timeout: 10000 });
-    } catch (error) {
-      await page.screenshot({
-        path: 'screenshot-failed-visibility.png',
-        fullPage: true,
-      });
-      throw error;
-    }
-
-    // Click the select element to open the dropdown
-    await page.click(selector);
-
-    // Check if the options are available
-    const options = ['PST', 'CST', 'EST', 'UTC'];
-    for (const option of options) {
-      try {
-        await expect(
-          page.locator(`li[role="option"]:has-text("${option}")`)
-        ).toBeVisible({ timeout: 5000 });
-      } catch (error) {
-        await page.screenshot({
-          path: `screenshot-failed-option-${option}.png`,
-          fullPage: true,
-        });
-        throw error;
-      }
-    }
-
-    // Select a timezone
-    await page.click('li[role="option"]:has-text("PST")');
-
-    // Verify that the selection has been made
-    try {
-      await expect(page.locator(selector)).toHaveText('PST', { timeout: 5000 });
-    } catch (error) {
-      await page.screenshot({
-        path: 'screenshot-failed-selection.png',
-        fullPage: true,
-      });
-      throw error;
-    }
-  });
-
-  test.afterEach(async ({ page }, testInfo) => {
-    if (testInfo.status !== testInfo.expectedStatus) {
-      await page.screenshot({
-        path: `screenshot-${testInfo.title}.png`,
-        fullPage: true,
-      });
-    }
+    await page.getByRole('option', { name: 'EST' }).click();
+    await expect(select).toHaveText('EST');
   });
 });
