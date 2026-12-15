@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { mockApiEnabled } from '../../mock/enabled';
 import {
   Button,
   Container,
@@ -133,7 +134,8 @@ const Login: React.FC = () => {
           >
             Login
           </Button>
-          {process.env.NODE_ENV === 'development' && (
+          {/* Demo shortcuts only work against the mock API's seeded users. */}
+          {mockApiEnabled && (
             <>
               <Button
                 variant="outlined"

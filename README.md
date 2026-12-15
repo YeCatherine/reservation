@@ -52,7 +52,10 @@ providers and clients.
 `npm run lint` reports 4 errors. `npx vite build` produces a working bundle in the meantime. New code must not add to
 either count.
 
-The mock API (Mirage) only starts when `NODE_ENV` is `development`; there is no real backend yet.
+The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
+`VITE_USE_MOCK_API=true`, which the committed `.env` sets because there is no real backend yet; Mirage is then loaded
+as a separate chunk. Building with `VITE_USE_MOCK_API=false` drops it entirely, but the app then needs a real API at
+`/api` (it currently shows its error page without one).
 
 End-to-end tests live in `tests/`. They log in through the UI, freeze the browser clock to a fixed date in
 `America/Los_Angeles` (see `tests/fixtures.ts`) and write failure screenshots and traces to `test-results/`. Run

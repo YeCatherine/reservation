@@ -3,14 +3,24 @@ import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-import { makeServer } from './mock/server.ts';
+import { mockApiEnabled } from './mock/enabled.ts';
 
-if (process.env.NODE_ENV === 'development') {
-  makeServer({ environment: process.env.NODE_ENV });
+/**
+ * Starts the mock API (when enabled) before the first render so the app's
+ * initial requests are answered. The dynamic import keeps Mirage in a
+ * separate chunk that builds without the mock API never load.
+ */
+async function bootstrap() {
+  if (mockApiEnabled) {
+    const { makeServer } = await import('./mock/server.ts');
+    makeServer({ environment: 'development' });
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+void bootstrap();
