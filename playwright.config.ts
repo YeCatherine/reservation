@@ -29,7 +29,9 @@ export default defineConfig({
     : {
         command: `npx vite --port ${PORT} --strictPort --host 127.0.0.1`,
         url: BASE_URL,
-        reuseExistingServer: !process.env.CI,
+        // Never attach to whatever already listens on the port (another
+        // checkout, a stale build); use E2E_BASE_URL to target one on purpose.
+        reuseExistingServer: false,
         timeout: 60_000,
       },
 });
