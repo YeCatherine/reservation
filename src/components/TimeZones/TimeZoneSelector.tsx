@@ -1,4 +1,4 @@
-import { FormControl, MenuItem, Select } from '@mui/material';
+import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
@@ -8,6 +8,19 @@ dayjs.extend(utc);
 dayjs.extend(timezone);
 
 const guessTZ = dayjs.tz.guess();
+
+/** Hides content visually while keeping it available to assistive tech. */
+const visuallyHidden = {
+  border: 0,
+  clip: 'rect(0 0 0 0)',
+  height: '1px',
+  margin: '-1px',
+  overflow: 'hidden',
+  padding: 0,
+  position: 'absolute',
+  whiteSpace: 'nowrap',
+  width: '1px',
+} as const;
 
 const TimezoneOptions = [
   { label: 'PST', value: 'America/Los_Angeles' },
@@ -33,6 +46,11 @@ export default function TimeZoneSelector(): JSX.Element {
         width: '120px',
       }}
     >
+      {/* The compact select shows only the zone abbreviation; the label keeps
+          it named for screen readers without changing the layout. */}
+      <InputLabel id="timezone-select-label" sx={visuallyHidden}>
+        Time zone
+      </InputLabel>
       <Select
         labelId="timezone-select-label"
         value={selectedTimezone}

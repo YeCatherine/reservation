@@ -6,7 +6,7 @@ test.describe('TimeZoneSelector', () => {
   });
 
   test('lists the supported time zones and selects one', async ({ page }) => {
-    const select = page.locator('div.MuiSelect-select');
+    const select = page.getByRole('combobox', { name: /^Time zone/ });
     await expect(select).toHaveText('PST');
 
     await select.click();
@@ -16,5 +16,16 @@ test.describe('TimeZoneSelector', () => {
 
     await page.getByRole('option', { name: 'EST' }).click();
     await expect(select).toHaveText('EST');
+  });
+
+  test('can be changed with the keyboard', async ({ page }) => {
+    const select = page.getByRole('combobox', { name: /^Time zone/ });
+    await select.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option', { name: 'PST' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(select).toHaveText('CST');
+    await expect(select).toBeFocused();
   });
 });
