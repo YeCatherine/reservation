@@ -48,6 +48,10 @@ providers and clients.
 | Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)     |
 | Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                     |
 
+**Known failing (inherited, being fixed):** `npm run build` stops at the `tsc` step (90 type errors in `src/`) and
+`npm run lint` reports 4 errors. `npx vite build` produces a working bundle in the meantime. New code must not add to
+either count.
+
 The mock API (Mirage) only starts when `NODE_ENV` is `development`; there is no real backend yet.
 
 End-to-end tests live in `tests/`. They log in through the UI, freeze the browser clock to a fixed date in
