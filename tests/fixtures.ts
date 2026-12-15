@@ -28,9 +28,8 @@ export async function loginAs(page: Page, role: Role): Promise<void> {
   const { username, password } = credentials[role];
   await page.goto('/login');
   await page
-    .getByText(role === 'provider' ? 'Provider' : 'Client', {
-      exact: true,
-    })
+    .getByRole('group', { name: 'Account type' })
+    .getByRole('button', { name: role === 'provider' ? 'Provider' : 'Client' })
     .click();
   await page.getByLabel('Username').fill(username);
   await page.getByLabel('Password').fill(password);

@@ -5,9 +5,10 @@ import axios from 'axios';
 import {
   Button,
   Container,
-  Grid,
   Paper,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
 
@@ -56,43 +57,43 @@ const Login: React.FC = () => {
         <Typography variant="h5" align="center">
           Choose Account Type
         </Typography>
-        <Grid
-          container
-          spacing={2}
-          justifyContent="center"
-          alignItems="center"
-          style={{ margin: '1rem 0' }}
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          aria-label="Account type"
+          value={accountType}
+          onChange={(_event, value: 'provider' | 'client' | null) => {
+            // Keep one option selected: ignore clicks on the active option.
+            if (value) setAccountType(value);
+          }}
+          sx={{ my: 2, gap: 2 }}
         >
-          <Grid item xs={5} style={{ padding: '8px' }}>
-            <Paper
-              elevation={accountType === 'provider' ? 4 : 1}
-              style={{
-                padding: '1rem',
-                textAlign: 'center',
-                cursor: 'pointer',
-                border:
-                  accountType === 'provider' ? '2px solid #80B1A7' : 'none',
+          {(['provider', 'client'] as const).map((type) => (
+            <ToggleButton
+              key={type}
+              value={type}
+              sx={{
+                py: 2,
+                textTransform: 'none',
+                // Separated cards instead of a joined button group.
+                border: '2px solid',
+                borderColor: 'divider',
+                '&.MuiToggleButtonGroup-grouped': {
+                  borderRadius: 1,
+                  borderLeft: '2px solid',
+                  borderColor: 'divider',
+                },
+                '&.Mui-selected, &.Mui-selected.MuiToggleButtonGroup-grouped': {
+                  borderColor: '#80B1A7',
+                },
               }}
-              onClick={() => setAccountType('provider')}
             >
-              <Typography variant="subtitle1">Provider</Typography>
-            </Paper>
-          </Grid>
-          <Grid item xs={5} style={{ padding: '8px' }}>
-            <Paper
-              elevation={accountType === 'client' ? 4 : 1}
-              style={{
-                padding: '1rem',
-                textAlign: 'center',
-                cursor: 'pointer',
-                border: accountType === 'client' ? '2px solid #80B1A7' : 'none',
-              }}
-              onClick={() => setAccountType('client')}
-            >
-              <Typography variant="subtitle1">Client</Typography>
-            </Paper>
-          </Grid>
-        </Grid>
+              <Typography variant="subtitle1">
+                {type === 'provider' ? 'Provider' : 'Client'}
+              </Typography>
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
         <Typography variant="subtitle1" align="center">
           Hello {accountType}!
         </Typography>
