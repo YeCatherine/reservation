@@ -22,6 +22,31 @@ providers and clients.
 - **Lint Staged**
 - **Playwright**
 
+## Development Setup
+
+### Runtime
+
+- **Node.js 18.18.2** (pinned in `.nvmrc`) with the bundled **npm 9.8.1**. With nvm: `nvm install && nvm use`.
+- `package-lock.json` is the source of truth; install with `npm ci` (no `--legacy-peer-deps` needed).
+- `npm ci` runs `prepare` → `husky`, which points Git hooks at `.husky/`. Set `HUSKY=0` to skip hook installation
+  (for example in CI or throwaway checkouts).
+
+### Commands
+
+| Task                         | Command                   | Notes                                                      |
+| ---------------------------- | ------------------------- | ---------------------------------------------------------- |
+| Install                      | `npm ci`                  | Clean install from the lockfile                            |
+| Dev server (with Mirage API) | `npm run dev`             | Vite on <http://localhost:5173>; `-- --port <n>` to change |
+| Type check + build           | `npm run build`           | `tsc` then `vite build` into `dist/`                       |
+| Preview production build     | `npm run preview`         | Serves `dist/`                                             |
+| Lint                         | `npm run lint`            | ESLint, zero warnings allowed                              |
+| Format                       | `npm run format`          | Prettier (write); staged `*.ts(x)` are formatted on commit |
+| End-to-end tests             | `npm test`                | Playwright (`npx playwright install chromium` once)        |
+| Storybook                    | `npm run storybook`       | <http://localhost:6006>                                    |
+| Static Storybook             | `npm run build-storybook` | Output in `storybook-static/`                              |
+
+The mock API (Mirage) only starts when `NODE_ENV` is `development`; there is no real backend yet.
+
 ## How to Run the App
 
 ### User Credentials
