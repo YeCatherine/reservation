@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { brands, colorRoles, colors, modes } from '../tokens/semantic';
 import { contrastRatio, relativeLuminance } from '../src/tokens/contrast';
 import { pairings } from '../src/tokens/pairings';
+import {
+  colourComponentTokens,
+  componentPairings,
+  decorativeComponentColors,
+  deriveComponentPairings,
+  TEXT,
+} from '../src/tokens/componentPairings';
 
 describe('contrast maths', () => {
   it('matches the WCAG reference values', () => {
@@ -63,4 +70,69 @@ describe('brand art direction', () => {
   it('puts charcoal text on the pokedex lime fill', () => {
     expect(colors.pokedex.dark.textOnAccent).toBe('#0D0D0C');
   });
+});
+
+describe('pairings derived from component tokens (QA-2)', () => {
+  const derived = deriveComponentPairings();
+
+  it('covers every colour-valued component token or marks it decorative', () => {
+    const named = new Set(
+      componentPairings.flatMap((p) =>
+        typeof p.bg === 'string' ? [p.fg, p.bg] : [p.fg]
+      )
+    );
+    const uncovered = colourComponentTokens().filter(
+      (path) => !named.has(path) && !(path in decorativeComponentColors)
+    );
+    expect(uncovered).toEqual([]);
+    // Decorative entries must be real tokens, not stale names.
+    const all = new Set(colourComponentTokens());
+    expect(
+      Object.keys(decorativeComponentColors).filter((p) => !all.has(p))
+    ).toEqual([]);
+  });
+
+  it('includes the containers and hover fills QA-2 found missing', () => {
+    const pairs = new Set(derived.map((p) => `${p.fg}/${p.bg}`));
+    expect(pairs).toContain('borderStrong/surfaceRaised'); // sheet handle
+    expect(pairs).toContain('accentText/subtle'); // ghost button hover
+    expect(pairs).toContain('accentText/surfaceRaised'); // dialog links
+  });
+
+  it('expands a transparent background to every container', () => {
+    const ghost = deriveComponentPairings([
+      {
+        fg: 'button.ghost.fg',
+        bg: 'button.ghost.bg',
+        min: TEXT,
+        why: 'test',
+      },
+    ]);
+    expect(ghost.map((p) => p.bg)).toEqual([
+      'canvas',
+      'surface',
+      'surfaceRaised',
+    ]);
+  });
+
+  const derivedCases = brands.flatMap((brand) =>
+    modes.flatMap((mode) =>
+      derived.map((pairing) => ({
+        brand,
+        mode,
+        ...pairing,
+        ratio: contrastRatio(
+          colors[brand][mode][pairing.fg],
+          colors[brand][mode][pairing.bg]
+        ),
+      }))
+    )
+  );
+
+  it.each(derivedCases)(
+    '$brand/$mode $fg on $bg >= $min:1 — $source',
+    ({ ratio, min }) => {
+      expect(ratio).toBeGreaterThanOrEqual(min);
+    }
+  );
 });

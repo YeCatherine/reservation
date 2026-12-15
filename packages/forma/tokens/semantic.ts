@@ -184,10 +184,12 @@ export const colors: Record<Brand, Record<Mode, SemanticColors>> = {
       textOnAccent: c.ivory[950],
       accent: c.burgundy[300],
       accentHover: c.burgundy[200],
-      accentText: c.burgundy[300],
+      // Text and boundaries also sit on surfaceRaised/subtle (ivory-800):
+      // burgundy-300 is 4.12:1 and ivory-600 2.74:1 there (QA-2).
+      accentText: c.burgundy[200],
       accentSubtle: c.burgundy[900],
       border: c.ivory[800],
-      borderStrong: c.ivory[600],
+      borderStrong: c.ivory[500],
       focusRing: c.burgundy[300],
       overlay: 'rgba(10, 8, 5, 0.7)',
       ...statusDark,
