@@ -154,7 +154,7 @@ const Login: React.FC = () => {
                 style={{ marginTop: '1rem' }}
                 onClick={async () => {
                   await login('client1', 'client1');
-                  navigate('/provider');
+                  navigate('/client');
                 }}
               >
                 Authorize as Demo client

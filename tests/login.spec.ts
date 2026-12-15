@@ -25,3 +25,27 @@ test.describe('Login account type', () => {
     await expect(page).toHaveURL(/\/client$/);
   });
 });
+
+test.describe('Demo shortcuts', () => {
+  test('the demo client shortcut opens the client page', async ({ page }) => {
+    await page.goto('/login');
+    await page
+      .getByRole('button', { name: 'Authorize as Demo client' })
+      .click();
+    await expect(page).toHaveURL(/\/client$/);
+    await expect(
+      page.getByRole('heading', { name: 'Access Denied' })
+    ).toHaveCount(0);
+  });
+
+  test('the demo provider shortcut opens the provider page', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await page
+      .getByRole('button', { name: 'Authorize as Demo Provider' })
+      .click();
+    await expect(page).toHaveURL(/\/provider$/);
+    await expect(page.getByText('Working Schedule')).toBeVisible();
+  });
+});
