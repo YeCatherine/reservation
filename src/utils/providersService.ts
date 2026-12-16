@@ -1,5 +1,5 @@
-import axios from 'axios';
-import { Reservation } from '../types';
+import { api, expectArray, expectCollection, reportApiError } from './api';
+import { Provider, Reservation } from '../types';
 import dayjs from 'dayjs';
 import { toast } from 'react-toastify';
 import { DATE_TIME_FORMAT } from '../consts';
@@ -30,10 +30,12 @@ export const getProviderAvailability = async (
   try {
     if (!providerId) return null;
 
-    const response = await axios.get(
-      `/api/providers/${providerId}/availability`
-    );
-    const data = response.data as TProvidersArray;
+    const response = await api.get(`/api/providers/${providerId}/availability`);
+    // One provider: an array of days; all providers: { [id]: days }.
+    const data = expectCollection(
+      response.data,
+      'availability'
+    ) as TProvidersArray;
 
     // Sort the data by date.
     const response2 = mergeProviderData(data).sort((a, b) =>
@@ -42,8 +44,8 @@ export const getProviderAvailability = async (
 
     return response2;
   } catch (error) {
-    console.error('Error fetching time slots:', error);
-    return null; // Return null or some default value in case of error
+    reportApiError(error);
+    return null;
   }
 };
 
@@ -57,11 +59,15 @@ export async function updateProvidersAvailability(
   availability
 ): Promise<Reservation[] | null> {
   try {
-    const response = await axios.post(
+    const response = await api.post(
       `/api/providers/${providerId}/availability`,
       availability
     );
-    const data = response.data as TProvidersArray;
+    // One provider: an array of days; all providers: { [id]: days }.
+    const data = expectCollection(
+      response.data,
+      'availability'
+    ) as TProvidersArray;
 
     toast('Availability submitted successfully');
     const response2 = mergeProviderData(data).sort((a, b) =>
@@ -70,8 +76,7 @@ export async function updateProvidersAvailability(
 
     return response2;
   } catch (error) {
-    console.error('Error submitting availability:', error);
-    toast.error('Error submitting availability');
+    reportApiError(error);
     return null;
   }
 }
@@ -95,23 +100,21 @@ export function getProvidersAvailabilityForExactDay(
   return result;
 }
 
-export function deleteProviderAvailability(providerId, date) {
+export async function deleteProviderAvailability(providerId, date) {
   try {
-    axios.delete(`/api/providers/${providerId}/availability/${date}`);
+    await api.delete(`/api/providers/${providerId}/availability/${date}`);
     toast('Availability deleted successfully');
   } catch (error) {
-    console.error('Error deleting availability:', error);
-    toast.error('Error deleting availability');
+    reportApiError(error);
   }
 }
 
-export const fetchProviders = async () => {
+export const fetchProviders = async (): Promise<Provider[]> => {
   try {
-    const response = await axios.get('/api/providers');
-    return response.data;
-
-    // setSchedules(preparedSchedule);
+    const response = await api.get('/api/providers');
+    return expectArray<Provider>(response.data, 'providers');
   } catch (error) {
-    console.error('Error fetching providers:', error);
+    reportApiError(error);
+    return [];
   }
 };

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Grid } from '@mui/material';
-import axios from 'axios';
+import { api, reportApiError } from '../utils/api';
 import { Reservation, Slot } from '../types';
 import { DATE_FORMAT, Role } from '../consts';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
@@ -25,10 +25,10 @@ dayjs.extend(timezone);
  */
 const fetchSchedules = async () => {
   try {
-    const response = await axios.get('/api/schedules');
+    const response = await api.get('/api/schedules');
     return response.data;
   } catch (error) {
-    console.error('Error fetching schedules:', error);
+    reportApiError(error);
   }
 };
 

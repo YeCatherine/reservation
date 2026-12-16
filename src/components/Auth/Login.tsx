@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useAuth } from './context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { toApiError } from '../../utils/api';
 import { mockApiEnabled } from '../../mock/enabled';
 import {
+  Alert,
   Button,
   Container,
   Paper,
@@ -21,31 +22,22 @@ const Login: React.FC = () => {
   const [accountType, setAccountType] = useState<'provider' | 'client'>(
     'provider'
   );
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
+    setError('');
     try {
-      const response = await axios.post('/api/auth/login', {
-        name: username,
-        password,
-      });
-
-      if (response.status === 200) {
-        await login(username, password); // Assuming login function handles user state
-        if (accountType === 'provider') {
-          navigate('/provider');
-        } else {
-          navigate('/client');
-        }
-      }
-    } catch (error) {
-      //tslint:disable-next-line
-      if (error.response && error.response.status === 401) {
-        alert('Invalid username or password');
-      } else {
-        alert('An error occurred. Please try again.');
-      }
+      await login(username, password);
+      navigate(accountType === 'provider' ? '/provider' : '/client');
+    } catch (failure) {
+      const apiError = toApiError(failure);
+      // Shown next to the form (role=alert) instead of a blocking alert().
+      setError(
+        apiError.status === 401
+          ? 'Invalid username or password.'
+          : apiError.message
+      );
     }
   };
 
@@ -134,6 +126,11 @@ const Login: React.FC = () => {
           >
             Login
           </Button>
+          {error && (
+            <Alert severity="error" role="alert" sx={{ mt: 2 }}>
+              {error}
+            </Alert>
+          )}
           {/* Demo shortcuts only work against the mock API's seeded users. */}
           {mockApiEnabled && (
             <>

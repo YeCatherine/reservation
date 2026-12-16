@@ -1,5 +1,12 @@
-import axios from 'axios';
+import { api, expectArray, expectObject } from './api';
 import { Reservation } from '../types';
+
+/** Unwraps `{ reservation: {...} }`, rejecting any other shape. */
+const readReservation = (data: unknown): Reservation =>
+  expectObject<Reservation>(
+    expectObject<{ reservation?: unknown }>(data, 'reservation').reservation,
+    'reservation'
+  );
 
 /**
  * Fetch all reservations.
@@ -8,11 +15,15 @@ import { Reservation } from '../types';
 export const fetchReservations = async (date = ''): Promise<Reservation[]> => {
   let response;
   if (date === '') {
-    response = await axios.get(`/api/reservations`);
+    response = await api.get(`/api/reservations`);
   } else {
-    response = await axios.get(`/api/reservations?date=${date}`);
+    response = await api.get(`/api/reservations?date=${date}`);
   }
-  return response.data.reservations;
+  return expectArray<Reservation>(
+    expectObject<{ reservations?: unknown }>(response.data, 'reservations')
+      .reservations,
+    'reservations'
+  );
 };
 
 /**
@@ -23,8 +34,8 @@ export const fetchReservations = async (date = ''): Promise<Reservation[]> => {
 export const createReservation = async (
   newReservation: Omit<Reservation, 'id'>
 ): Promise<Reservation> => {
-  const response = await axios.post('/api/reservations', newReservation);
-  return response.data.reservation;
+  const response = await api.post('/api/reservations', newReservation);
+  return readReservation(response.data);
 };
 
 /**
@@ -37,8 +48,8 @@ export const updateReservation = async (
   id: number,
   updatedFields: Partial<Reservation>
 ): Promise<Reservation> => {
-  const response = await axios.patch(`/api/reservations/${id}`, updatedFields);
-  return response.data.reservation;
+  const response = await api.patch(`/api/reservations/${id}`, updatedFields);
+  return readReservation(response.data);
 };
 
 /**
@@ -47,5 +58,5 @@ export const updateReservation = async (
  * @returns {Promise<void>} A promise that resolves when the reservation is deleted.
  */
 export const deleteReservation = async (id: number): Promise<void> => {
-  await axios.delete(`/api/reservations/${id}`);
+  await api.delete(`/api/reservations/${id}`);
 };

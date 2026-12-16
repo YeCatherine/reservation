@@ -15,6 +15,7 @@
     "format": "prettier --write .",
     "test": "playwright test",
     "test:unit": "vitest run",
+    "test:nobackend": "playwright test -c playwright.nobackend.config.ts",
     "test:ui": "playwright test --ui",
     "test:gen": "npx playwright codegen",
     "prestorybook": "npm -w @forma/ui run build:tokens",

@@ -49,3 +49,34 @@ test.describe('Demo shortcuts', () => {
     await expect(page.getByText('Working Schedule')).toBeVisible();
   });
 });
+
+test.describe('Login errors and demo help (mock API)', () => {
+  test('a wrong password shows an inline alert, not a browser dialog', async ({
+    page,
+  }) => {
+    const dialogs: string[] = [];
+    page.on('dialog', async (dialog) => {
+      dialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
+    await page.goto('/login');
+    await page.getByLabel('Username').fill('client1');
+    await page.getByLabel('Password').fill('wrong-password');
+    await page.getByRole('button', { name: 'Login' }).click();
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({ hasText: 'Invalid username or password.' })
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/login$/);
+    expect(dialogs).toEqual([]);
+  });
+
+  test('the FAQ lists the demo accounts while the mock API runs', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'How to authorize ?' }).click();
+    await expect(page.getByText('`client1`').first()).toBeVisible();
+  });
+});

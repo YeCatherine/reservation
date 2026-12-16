@@ -1,5 +1,5 @@
 import React, { createContext, ReactNode, useContext, useState } from 'react';
-import axios from 'axios';
+import { api, expectObject } from '../../../utils/api';
 import { User } from '../../../types';
 
 interface AuthContextProps {
@@ -26,13 +26,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [userType, setUserType] = useState('');
 
   const login = async (username: string, password: string) => {
-    const response = await axios.post('/api/auth/login', {
+    const response = await api.post('/api/auth/login', {
       name: username,
       password,
     });
-
-    setUser(response.data.user);
-    setUserType(response.data.userType);
+    const data = expectObject<{ user?: User; userType?: string }>(
+      response.data,
+      'login'
+    );
+    setUser(data.user ?? null);
+    setUserType(data.userType ?? '');
   };
 
   const register = async (
@@ -40,7 +43,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     password: string,
     userType: string
   ) => {
-    const response = await axios.post('/api/register', {
+    const response = await api.post('/api/register', {
       username,
       password,
       userType,
