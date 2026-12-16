@@ -11,7 +11,8 @@
   ],
   "license": "UNLICENSED",
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "exports": {
     ".": {

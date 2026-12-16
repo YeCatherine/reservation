@@ -27,7 +27,18 @@ import { Button, FormaProvider } from '@forma/ui';
 
 Without `mode` the theme follows `prefers-color-scheme`.
 
-**Next.js App Router:** the web bundle starts with `"use client"`, so Server Components (for example `app/layout.tsx`) can import and render `FormaProvider` and components whose props are serialisable. Props that are functions cannot cross from a Server Component to a Client Component: render `Tabs` (its child is a function of the selected tab) and anything with `onPress`/`onValueChange` handlers from a Client Component. Import the two CSS files in the root layout.
+**Next.js App Router:** the web bundle starts with `"use client"`, so Server Components (for example `app/layout.tsx`) can import Forma. Props passed from a Server Component must be serialisable, so functions cannot cross:
+
+| Server-safe from a Server Component                                                                                                  | Render from a Client Component                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `FormaProvider`, `Card`, `Progress`, `Skeleton`, `LoadingState`, `OfflineBanner`                                                     | `Tabs` (its child is a function)                                                                     |
+| `EmptyState` (with an element as `action`), `ErrorState` without `onRetry`                                                           | `Dialog` (`onOpenChange`), `useToast`                                                                |
+| `Button` with `href` and no `onPress`, static `Chip` (no `onPress`/`onRemove`)                                                       | anything with `onPress`, `onRemove`, `onRetry`, `onValueChange`, `onCheckedChange` or `onChangeText` |
+| `Input` and `Select` with only `name`/`defaultValue` (e.g. a form posting to a Server Action); `Checkbox` with only `defaultChecked` | controlled `value`/`checked` with change handlers                                                    |
+
+Import the CSS in the root layout.
+
+**CSS:** `@forma/ui/tokens.css` has all three brands; `@forma/ui/tokens.<brand>.css` has one. `@forma/ui/styles.css` is unlayered and does not depend on load order against resets such as Tailwind's preflight. Apps that order CSS with cascade layers can import `@forma/ui/styles.layer.css` instead (the same rules in `@layer forma`) and declare where it goes, for example `@layer theme, base, forma, components, utilities;`.
 
 **React Native components:** `@forma/ui/native` has the same components and props, rendered with React Native views:
 
@@ -53,17 +64,21 @@ import { Button, FormaProvider } from '@forma/ui/native';
 
 ## Entry points
 
-| Import                    | File                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------- |
-| `@forma/ui`               | `dist/web/index.js` (ESM) / `dist/web/index.cjs` (CJS), types in `dist/types`      |
-| `@forma/ui/styles.css`    | component styles, reading only `--forma-*` variables                               |
-| `@forma/ui/tokens.css`    | token variables per brand and mode                                                 |
-| `@forma/ui/tokens.json`   | flat token values                                                                  |
-| `@forma/ui/native`        | React Native components: `dist/native/index.js` (ESM, Metro) / `index.cjs` (Jest)  |
-| `@forma/ui/native/tokens` | typed React Native token module                                                    |
-| `@forma/ui/dist/*`        | the same files by path, for resolvers that ignore `exports` (Jest 27, older Metro) |
+| Import                         | File                                                                               |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `@forma/ui`                    | `dist/web/index.js` (ESM) / `dist/web/index.cjs` (CJS), types in `dist/types`      |
+| `@forma/ui/styles.css`         | component styles, reading only `--forma-*` variables                               |
+| `@forma/ui/styles.layer.css`   | the same styles inside `@layer forma`                                              |
+| `@forma/ui/tokens.css`         | token variables per brand and mode                                                 |
+| `@forma/ui/tokens.<brand>.css` | one brand's token variables                                                        |
+| `@forma/ui/tokens.json`        | flat token values                                                                  |
+| `@forma/ui/native`             | React Native components: `dist/native/index.js` (ESM, Metro) / `index.cjs` (Jest)  |
+| `@forma/ui/native/tokens`      | typed React Native token module                                                    |
+| `@forma/ui/dist/*`             | the same files by path, for resolvers that ignore `exports` (Jest 27, older Metro) |
 
 The JavaScript is one bundled file per format with classic JSX (`React.createElement`): no `react/jsx-runtime` subpath and no relative imports, so React 17 and webpack 5 resolve it. Type declarations use `React.ReactElement`, which every `@types/react` from 17 to 19 has.
+
+See [CHANGELOG.md](CHANGELOG.md) for changes between versions.
 
 ## Develop
 
