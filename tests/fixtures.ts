@@ -1,4 +1,4 @@
-import { expect, Page, test as base } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 
 /**
  * Frozen "now" for every test: Wednesday 10 June 2026, 09:00 in Los Angeles.

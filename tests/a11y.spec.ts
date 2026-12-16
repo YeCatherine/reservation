@@ -23,6 +23,10 @@ async function expectNoViolations(page: Page, label: string) {
 }
 
 test.describe('axe, WCAG 2.2 A and AA', () => {
+  // Scan settled colours: with motion, a theme switch or hover is mid-fade
+  // for 100 ms and axe would measure the in-between colours.
+  test.use({ reducedMotion: 'reduce' });
+
   test('login, including the error state', async ({ page }) => {
     await page.goto('/login');
     await expectNoViolations(page, 'login');

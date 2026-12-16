@@ -45,7 +45,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
     "@chromatic-com/storybook": "^1.5.0",
-    "@playwright/test": "^1.49.1",
+    "@playwright/test": "^1.66.0",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@storybook/addon-docs": "^8.1.5",
     "@storybook/addon-essentials": "^8.1.5",
