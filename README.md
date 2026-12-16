@@ -208,3 +208,37 @@ reopened offline). Installation in Safari and Firefox is not tested.
 5. `vite build` and the Forma build, then the Playwright suites (mock API, and the production build without a backend).
 
 It needs Node from `.nvmrc` and either `DATABASE_URL` pointing at a database whose name contains `test` (CI uses a PostgreSQL 16 service) or the PostgreSQL 16 binaries on `PATH`, which it uses for throwaway clusters on 127.0.0.1:5107 and :5108.
+
+## Native app (mobile/, Expo)
+
+iOS and Android app for clients (book, see and cancel visits) and providers
+(this week's hours and visits) on the same Reservation API. It reuses the
+web app's booking and week-placement logic (`src/booking`, `src/schedule`),
+the API's typed client (`packages/api/src/client`) and Forma's native
+components (`mobile/vendor/forma-ui-0.2.0.tgz`). The app is kept out of the
+npm workspaces so its React 19 / React Native never meets the web app's
+React 18; `metro.config.js` resolves the shared files' imports from
+`mobile/node_modules`.
+
+    cd mobile && npm ci
+    npm test            # unit tests (time zones as Hermes runs them)
+    npx tsc --noEmit
+
+Run it against a local API (Expo Go on a simulator or emulator):
+
+    PORT=5106 E2E_PG_PORT=5108 bash scripts/serve-api-e2e.sh   # throwaway DB, demo sign-in
+    adb reverse tcp:5106 tcp:5106 && adb reverse tcp:8091 tcp:8091   # Android only
+    cd mobile && EXPO_PUBLIC_RESERVATION_API_URL=http://127.0.0.1:5106 npx expo start --port 8091
+
+Deep links: `<app>/--/book?provider=provider1&date=YYYY-MM-DD` opens that
+provider and day; `<app>/--/agenda` the agenda (`reservation://` in a
+build of the app, `exp://127.0.0.1:8091` in Expo Go).
+
+End-to-end flows (Maestro), with Provider A open 10:00–11:00 Pacific on DAY:
+
+    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 mobile/maestro/ios
+    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 mobile/maestro/android
+
+Verified on simulators/emulators only (iPhone 18 Pro iOS 27.2 simulator,
+Android 17 emulator), not on physical devices. Not done: offline use and
+publishing opening hours from the app (the web's /schedule does that).

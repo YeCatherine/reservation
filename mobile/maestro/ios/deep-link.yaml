@@ -1,0 +1,4 @@
+# Expo Go on the iOS simulator; steps in ../steps/deep-link.yaml.
+appId: host.exp.Exponent
+---
+- runFlow: ../steps/deep-link.yaml

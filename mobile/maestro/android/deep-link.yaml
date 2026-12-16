@@ -1,0 +1,4 @@
+# Expo Go on the Android emulator; steps in ../steps/deep-link.yaml.
+appId: host.exp.exponent
+---
+- runFlow: ../steps/deep-link.yaml

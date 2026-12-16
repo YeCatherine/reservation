@@ -1,0 +1,44 @@
+# A link to /book with a provider and date opens that provider and day
+# for a signed-in client.
+#   run through maestro/ios/ or maestro/android/ (the app id differs).
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - clearKeychain
+- stopApp
+# Android sometimes drops a link sent while Expo Go is still stopping, so
+# open it again until the app is on screen. Without Expo Go's floating
+# dev-menu button, which covers the header.
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: ${APP_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      - extendedWaitUntil:
+          visible: 'Continue as Client One|Sign out'
+          timeout: 20000
+# A session kept from an earlier run (Android keeps it in Expo Go's storage).
+- runFlow:
+    when:
+      visible: 'Sign out'
+    commands:
+      - tapOn: 'Sign out'
+      - extendedWaitUntil:
+          visible: 'Continue as Client One'
+          timeout: 15000
+- tapOn: 'Continue as Client Two'
+- assertVisible: 'Signed in as Client Two'
+- openLink: ${APP_URL}/--/book?provider=provider1&date=${DATE}
+- assertVisible:
+    text: 'Provider A'
+    selected: true
+- assertVisible:
+    text: ${DAY}
+    selected: true
+# Client Two is in Berlin: 10:00 Pacific is 7:00 PM there.
+- assertVisible: 'Times in Berlin time'
+- assertVisible: '7:00 PM'
+- openLink: ${APP_URL}/--/agenda
+- assertVisible: 'No upcoming bookings'

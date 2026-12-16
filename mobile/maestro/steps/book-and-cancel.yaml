@@ -1,0 +1,46 @@
+# Client books a visit, sees it in the agenda and cancels it, on a
+# simulator or emulator running Expo Go (see README "Native app").
+#   run through maestro/ios/ or maestro/android/ (the app id differs).
+# Needs the provider's opening hours 10:00-11:00 Pacific on DAY.
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - clearKeychain
+- stopApp
+# Android sometimes drops a link sent while Expo Go is still stopping, so
+# open it again until the app is on screen. Without Expo Go's floating
+# dev-menu button, which covers the header.
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: ${APP_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      - extendedWaitUntil:
+          visible: 'Continue as Client One|Sign out'
+          timeout: 20000
+# A session kept from an earlier run (Android keeps it in Expo Go's storage).
+- runFlow:
+    when:
+      visible: 'Sign out'
+    commands:
+      - tapOn: 'Sign out'
+      - extendedWaitUntil:
+          visible: 'Continue as Client One'
+          timeout: 15000
+- tapOn: 'Continue as Client One'
+- assertVisible: 'Signed in as Client One'
+- assertVisible: 'Times in Los Angeles time'
+- tapOn: ${DAY}
+- tapOn: '10:00 AM'
+- tapOn: 'Confirm booking at 10:00 AM'
+- assertVisible: 'Booked ${DAY}, 10:00 AM with Provider A.'
+# The time is now shown as taken.
+- assertVisible: '10:00 AM taken'
+- tapOn: 'Your bookings'
+- assertVisible: '${DAY}, 10:00 AM – 10:15 AM'
+- assertVisible: 'Confirmed'
+- tapOn: 'Cancel 10:00 AM'
+- assertVisible: 'Cancelled ${DAY}, 10:00 AM.'
+- assertVisible: 'No upcoming bookings'
