@@ -25,7 +25,8 @@ export const brand = {
   '200': '#A3C9C2',
   '300': '#80B1A7',
   '400': '#5C998C',
-  '500': '#02836C',
+  // Darkened from #02836C: text in this colour must reach 4.5:1 on its tints.
+  '500': '#027864',
   '600': '#026F5E',
   '700': '#02594A',
   '800': '#023C37',
@@ -53,7 +54,8 @@ export const gray = {
   '300': '#B6B6B6',
   '400': '#999999',
   '500': '#D3D3D3',
-  '600': '#808080',
+  // Secondary text: darkened from #808080 (3.8:1) to pass 4.5:1.
+  '600': '#6B6B6B',
   '700': '#666666',
   '800': '#4D4D4D',
   '900': '#333333',
@@ -81,7 +83,8 @@ const getDesignTokens = (mode: PaletteMode) => ({
       dark: brand[800],
       contrastText: brand[50],
       ...(mode === 'dark' && {
-        contrastText: brand[100],
+        // Dark text on the mid-tone: light text reached only 2.4:1.
+        contrastText: brand[900],
         light: brand[300],
         main: brand[400],
         dark: brand[800],
@@ -92,7 +95,8 @@ const getDesignTokens = (mode: PaletteMode) => ({
       main: secondary[500],
       dark: secondary[800],
       ...(mode === 'dark' && {
-        light: secondary[400],
+        // Busy calendar days: white day numbers need 4.5:1 on this.
+        light: secondary[900],
         main: secondary[500],
         dark: secondary[900],
       }),
@@ -112,13 +116,14 @@ const getDesignTokens = (mode: PaletteMode) => ({
       dark: '#F79F00',
       ...(mode === 'dark' && { main: '#F7B538', dark: '#F79F00' }),
     },
+    // Error text (the hold countdown) must reach 4.5:1 on the page.
     error: {
       light: red[50],
-      main: red[500],
-      dark: red[700],
+      main: red[800],
+      dark: red[900],
       ...(mode === 'dark' && {
         light: '#D32F2F',
-        main: '#D32F2F',
+        main: red[200],
         dark: '#B22A2A',
       }),
     },
@@ -143,7 +148,7 @@ const getDesignTokens = (mode: PaletteMode) => ({
     text: {
       primary: gray[900],
       secondary: gray[600],
-      ...(mode === 'dark' && { primary: '#fff', secondary: gray[400] }),
+      ...(mode === 'dark' && { primary: '#fff', secondary: gray[300] }),
     },
     action: {
       selected: `${alpha(brand[200], 0.2)}`,
@@ -280,8 +285,12 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
             ...(theme.palette.mode === 'dark' && {
               color: gray[400],
               boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
-              '&.Mui-selected': { color: brand[300] },
+              '&.Mui-selected': { color: brand[200] },
             }),
+            '&.Mui-focusVisible': {
+              outline: `3px solid ${theme.palette.mode === 'dark' ? brand[200] : brand[500]}`,
+              outlineOffset: '2px',
+            },
           }),
         },
       },
@@ -295,7 +304,7 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
             boxSizing: 'border-box',
             transition: 'all 100ms ease-in',
             '&:focus-visible': {
-              outline: `3px solid ${alpha(brand[500], 0.5)}`,
+              outline: `3px solid ${brand[500]}`,
               outlineOffset: '2px',
             },
           },
@@ -323,11 +332,12 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
                 ...(theme.palette.mode === 'light' && {
                   color: brand[50],
                   background: brand[500],
-                  backgroundImage: `linear-gradient(to bottom, ${brand[400]}, ${brand[600]})`,
+                  // Every part of the gradient and the hover keep 4.5:1 with the label.
+                  backgroundImage: `linear-gradient(to bottom, ${brand[500]}, ${brand[700]})`,
                   boxShadow: `inset 0 1px ${alpha(brand[300], 0.4)}`,
                   outline: `1px solid ${brand[700]}`,
                   '&:hover': {
-                    background: brand[400],
+                    background: brand[600],
                     backgroundImage: 'none',
                     boxShadow: `0 0 0 1px ${alpha(brand[300], 0.5)}`,
                   },
@@ -380,7 +390,7 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
                 ...(theme.palette.mode === 'dark' && {
                   backgroundColor: alpha(brand[600], 0.1),
                   borderColor: brand[700],
-                  color: brand[300],
+                  color: brand[200],
                   '&:hover': {
                     backgroundColor: alpha(brand[600], 0.3),
                     borderColor: brand[700],
@@ -391,7 +401,7 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
               ownerState.color === 'secondary' && {
                 backgroundColor: alpha(secondary[300], 0.1),
                 borderColor: secondary[300],
-                color: secondary[500],
+                color: secondary[900],
                 '&:hover': {
                   backgroundColor: alpha(secondary[300], 0.3),
                   borderColor: secondary[200],
@@ -399,7 +409,7 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
                 ...(theme.palette.mode === 'dark' && {
                   backgroundColor: alpha(reserved[300], 0.1),
                   borderColor: reserved[300],
-                  color: reserved[200],
+                  color: reserved[100],
                   '&:hover': {
                     backgroundColor: alpha(reserved[300], 0.2),
                     borderColor: reserved[200],

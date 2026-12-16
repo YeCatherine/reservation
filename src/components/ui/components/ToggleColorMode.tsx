@@ -18,7 +18,8 @@ function ToggleColorMode({ mode, toggleColorMode }: ToggleColorModeProps) {
         variant="text"
         onClick={toggleColorMode}
         size="small"
-        aria-label="button to toggle theme"
+        aria-label="Dark theme"
+        aria-pressed={mode === 'dark'}
         sx={{ minWidth: '32px', height: '32px', p: '4px' }}
       >
         {mode === 'dark' ? (

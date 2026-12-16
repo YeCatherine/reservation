@@ -79,6 +79,12 @@ const Login: React.FC = () => {
                 '&.Mui-selected, &.Mui-selected.MuiToggleButtonGroup-grouped': {
                   borderColor: '#80B1A7',
                 },
+                // The group's styles remove the theme's focus ring.
+                '&.Mui-focusVisible': {
+                  outline: '3px solid',
+                  outlineColor: 'primary.main',
+                  outlineOffset: '2px',
+                },
               }}
             >
               <Typography variant="subtitle1">

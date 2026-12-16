@@ -7,7 +7,6 @@ import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
-import MenuItem from '@mui/material/MenuItem';
 import Drawer from '@mui/material/Drawer';
 import MenuIcon from '@mui/icons-material/Menu';
 import ToggleColorMode from './components/ToggleColorMode';
@@ -84,16 +83,17 @@ function AppAppBar({ mode, toggleColorMode }: AppAppBarProps) {
               </Typography>
               <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
                 {links.map((link) => (
-                  <MenuItem key={link.href} sx={{ py: '6px', px: '12px' }}>
-                    <Typography
-                      variant="body2"
-                      color="text.primary"
-                      component={Link}
-                      to={link.href}
-                    >
-                      Demo {link.title}
-                    </Typography>
-                  </MenuItem>
+                  <Button
+                    key={link.href}
+                    component={Link}
+                    to={link.href}
+                    variant="text"
+                    color="inherit"
+                    size="small"
+                    sx={{ py: '6px', px: '12px', color: 'text.primary' }}
+                  >
+                    Demo {link.title}
+                  </Button>
                 ))}
               </Box>
             </Box>
@@ -140,16 +140,20 @@ function AppAppBar({ mode, toggleColorMode }: AppAppBarProps) {
                     />
                   </Box>
                   {links.map((link) => (
-                    <MenuItem key={link.href}>
-                      <Typography
-                        variant="body2"
-                        color="text.primary"
-                        component={Link}
-                        to={link.href}
-                      >
-                        {link.title}
-                      </Typography>
-                    </MenuItem>
+                    <Button
+                      key={link.href}
+                      component={Link}
+                      to={link.href}
+                      variant="text"
+                      color="inherit"
+                      fullWidth
+                      sx={{
+                        justifyContent: 'flex-start',
+                        color: 'text.primary',
+                      }}
+                    >
+                      {link.title}
+                    </Button>
                   ))}
                   <Divider />
                   <LoginSection />

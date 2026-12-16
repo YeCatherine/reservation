@@ -51,6 +51,13 @@ export function CommonCalendar({
               <StaticDatePicker
                 displayStaticWrapperAs="desktop"
                 openTo="day"
+                // The calendar is 320px wide by default; let it shrink on
+                // narrow phones (WCAG reflow at 320 CSS px).
+                sx={{
+                  minWidth: 0,
+                  '& .MuiPickersLayout-contentWrapper, & .MuiDateCalendar-root':
+                    { width: '100%', maxWidth: 320, minWidth: 0 },
+                }}
                 value={selectedDate}
                 onChange={(newValue) => setSelectedDate(newValue)}
                 minDate={minDate}

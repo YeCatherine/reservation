@@ -52,7 +52,7 @@ const SelectTimeSlots: React.FC<{
           alignItems: 'center',
         }}
       >
-        <CircularProgress />
+        <CircularProgress aria-label="Loading time slots" />
       </Box>
     );
   }
