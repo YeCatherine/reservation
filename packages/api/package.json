@@ -1,0 +1,22 @@
+{
+  "name": "@reservation/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reservation backend: PostgreSQL schema, migrations and fixtures (REST API in R11).",
+  "type": "module",
+  "scripts": {
+    "db:migrate": "vite-node src/db/cli.ts -- up",
+    "db:rollback": "vite-node src/db/cli.ts -- down",
+    "db:status": "vite-node src/db/cli.ts -- status",
+    "db:seed": "vite-node src/db/cli.ts -- seed",
+    "db:reset": "vite-node src/db/cli.ts -- reset",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}
