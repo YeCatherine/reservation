@@ -49,4 +49,30 @@ test.describe('TimeZoneSelector', () => {
     await expect(slots.first()).toHaveText('11:00 - 11:15');
     await expect(slots.last()).toHaveText('17:45 - 18:00');
   });
+
+  test('keeps booked and reserved slots on their real times in another zone', async ({
+    page,
+  }) => {
+    await page.getByRole('link', { name: 'Demo Client' }).click();
+    await page
+      .getByRole('gridcell', { name: dayOfMonth(2), exact: true })
+      .click();
+    const slot = (label: string) =>
+      page.getByRole('button', { name: new RegExp(`^${label}`) });
+
+    // That day 08:15 Pacific is booked and 10:30 Pacific is reserved.
+    await expect(slot('08:15 - 08:30')).toBeDisabled();
+    await expect(slot('10:30 - 10:45')).toBeDisabled();
+    await expect(slot('08:00 - 08:15')).toBeEnabled();
+
+    const select = page.getByRole('combobox', { name: /^Time zone/ });
+    await select.click();
+    await page.getByRole('option', { name: 'EST' }).click();
+
+    // The same instants are 11:15 and 13:30 in New York; 08:15 is not a slot.
+    await expect(slot('11:00 - 11:15')).toBeEnabled();
+    await expect(slot('11:15 - 11:30')).toBeDisabled();
+    await expect(slot('13:30 - 13:45')).toBeDisabled();
+    await expect(slot('11:30 - 11:45')).toBeEnabled();
+  });
 });

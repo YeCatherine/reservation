@@ -18,6 +18,11 @@ export interface Slot {
    * List of available providers for the slot with status 'available'.
    */
   availableProviders?: string[];
+  /** Exact start (ISO, UTC); bookings are matched on this, not on labels. */
+  startsAt?: string;
+  /** Viewer's UTC offset at the start, e.g. "UTC-07:00" (tells repeated hours apart). */
+  offset?: string;
+  tooltipText?: string;
 }
 
 export interface Reservation {

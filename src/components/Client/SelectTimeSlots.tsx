@@ -15,7 +15,6 @@ import { useDay } from '../Calendar/context/DayContext';
 import { Slot } from '../../types';
 import { ReservationStatus } from '../../consts';
 import CircularProgress from '@mui/material/CircularProgress';
-import { useProvider } from './context/ProviderContext.tsx';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -78,7 +77,18 @@ const SelectTimeSlots: React.FC<{
    * @returns {boolean} Whether the slot is selected.
    */
   const isSlotSelected = (slot: Slot) =>
-    selectedSlot?.start === slot.start && selectedSlot?.end === slot.end;
+    selectedSlot?.startsAt && slot.startsAt
+      ? selectedSlot.startsAt === slot.startsAt
+      : selectedSlot?.start === slot.start && selectedSlot?.end === slot.end;
+  // On a fall-back night the repeated hour's labels appear twice: add the
+  // UTC offset to those so the two are told apart.
+  const labelCount = new Map<string, number>();
+  availableSlots.forEach((slot) =>
+    labelCount.set(
+      String(slot.start),
+      (labelCount.get(String(slot.start)) ?? 0) + 1
+    )
+  );
   /**
    * Prepare the time slots for rendering.
    */
@@ -88,7 +98,10 @@ const SelectTimeSlots: React.FC<{
       slot.status = ReservationStatus.SELECTED;
     }
 
-    const ButtonText = `${slot.start} - ${slot.end}`;
+    const ButtonText =
+      (labelCount.get(String(slot.start)) ?? 0) > 1 && slot.offset
+        ? `${slot.start} - ${slot.end} (${slot.offset})`
+        : `${slot.start} - ${slot.end}`;
     const ButtonVariant =
       slot.status === ReservationStatus.SELECTED
         ? 'contained'
@@ -101,7 +114,7 @@ const SelectTimeSlots: React.FC<{
       slot.status === ReservationStatus.BOOKED ||
       slot.status === ReservationStatus.RESERVED;
     return (
-      <Grid item xs={6} sm={4} md={2.4} key={index}>
+      <Grid item xs={6} sm={4} md={2.4} key={slot.startsAt ?? index}>
         <Tooltip title={slot.tooltipText || ''}>
           <Box>
             <Button

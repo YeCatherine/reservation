@@ -1,16 +1,13 @@
 import { Provider, Reservation, Slot } from '../types';
 import dayjs, { guessTZ } from './dayJs.ts';
-import {
-  DATE_FORMAT,
-  DATE_TIME_FORMAT,
-  ReservationStatus,
-  TIME_FORMAT,
-  TOOLTIP_TEXTS,
-} from '../consts';
+import { DATE_FORMAT, ReservationStatus, TOOLTIP_TEXTS } from '../consts';
 import { fetchReservations } from './reservationService.tsx';
-import { prepareTimeSlotPeriod } from './timeService.tsx';
-
-import { useDay } from '../components/Calendar/context/DayContext.tsx';
+import {
+  offsetLabel,
+  slotStarts,
+  wallClockAt,
+  wallTimeToInstant,
+} from './zonedTime.ts';
 
 /**
  * Generate client-specific time slots for a given day.
@@ -18,42 +15,37 @@ import { useDay } from '../components/Calendar/context/DayContext.tsx';
  * @param date - The date for which to generate slots.
  * @returns Array of time slots.
  */
+/** Zone a provider's availability is written in (the mock data's default). */
+const DEFAULT_PROVIDER_ZONE = 'America/Los_Angeles';
+const SLOT_MINUTES = 15;
+
+/**
+ * Generate client time slots for a given day.
+ *
+ * Availability is a date plus "HH:mm" in the provider's zone. Slots step
+ * through real time from there (so a DST gap has no slots and a repeated
+ * hour has them twice) and are labelled in the viewer's zone. Each slot
+ * carries its start instant (`startsAt`, ISO), which is what bookings are
+ * matched on; labels are for display only.
+ *
+ * @param providers - Array of availableProviders.
+ * @param date - The provider-local date for which to generate slots.
+ * @param reservations - The client's own reservations.
+ * @param selectedTimezone - The viewer's IANA zone.
+ * @returns Array of time slots.
+ */
 export async function generateClientTimeSlotsForDay(
   providers: Provider[],
   date: string,
   reservations: Reservation[],
   selectedTimezone: string
-): Slot[] {
+): Promise<Slot[]> {
   const todaysBookedSlots = await fetchReservations(date);
 
-  // Helper function to add minutes to a time string
-  const addMinutes = (time: string, minutes: number): string => {
-    const [hours, mins] = time.split(':').map(Number);
-    const date = new Date();
-    date.setHours(hours);
-    date.setMinutes(mins + minutes);
-    return date.toTimeString().slice(0, 5);
-  };
-
-  // Generate all 15-minute time slots in a day
-  const generateIntervals = (start: string, end: string): string[][] => {
-    const intervals: string[][] = [];
-    let current = start;
-    while (current < end) {
-      const next = addMinutes(current, 15);
-      intervals.push([current, next]);
-      current = next;
-    }
-    return intervals;
-  };
-
-  // Find availability and schedules for the given date
+  // Find availability for the given date
   const availabilityMap = new Map<string, Reservation>();
-
   providers.forEach((provider) => {
     const availability = provider.availability.find((av) => av.date === date);
-
-    // const availability = findAvaiablePeriodByDay(provider, date);
     if (availability) {
       availabilityMap.set(provider.id, availability);
     }
@@ -61,52 +53,44 @@ export async function generateClientTimeSlotsForDay(
 
   const result: Slot[] = [];
   const providerIds = Array.from(availabilityMap.keys());
-
   if (providerIds.length === 0) {
     return result; // No availableProviders available on the given date
   }
 
-  const commonAvailability = availabilityMap.get(providerIds[0]) as Slot;
-  if (!commonAvailability) {
+  const commonAvailability = availabilityMap.get(providerIds[0]) as Slot &
+    Reservation;
+  const window = commonAvailability?.slot?.[0] ?? commonAvailability;
+  if (!window?.start || !window?.end) {
     return result; // No common availability found
   }
-  const { preparedTimeSlotStart, preparedTimeSlotEnd } = prepareTimeSlotPeriod(
-    commonAvailability,
-    selectedTimezone
+  const providerZone = String(
+    window.timezone ?? commonAvailability.timezone ?? DEFAULT_PROVIDER_ZONE
   );
-  // debugger;
-  const intervals = generateIntervals(
-    preparedTimeSlotStart?.format(TIME_FORMAT),
-    preparedTimeSlotEnd?.format(TIME_FORMAT)
-    // commonAvailability.start,
-    // commonAvailability.end
-  );
+  const viewerZone = selectedTimezone || guessTZ;
 
-  intervals.forEach(([start, end]) => {
+  slotStarts(
+    date,
+    String(window.start),
+    String(window.end),
+    providerZone,
+    SLOT_MINUTES
+  ).forEach((startsAt) => {
     const timeSlot: Slot = {
-      start,
-      end,
+      start: wallClockAt(startsAt, viewerZone).time,
+      end: wallClockAt(startsAt + SLOT_MINUTES * 60_000, viewerZone).time,
+      date,
+      startsAt: new Date(startsAt).toISOString(),
+      offset: offsetLabel(startsAt, viewerZone),
       status: 'available',
-      availableProviders: [],
+      availableProviders: [...providerIds],
     };
-
-    providerIds.forEach((providerId) => {
-      const availability = availabilityMap.get(providerId);
-      if (!availability) return;
-
-      if (timeSlot.availableProviders) {
-        timeSlot.availableProviders.push(providerId);
-      } else {
-        timeSlot.availableProviders = [providerId];
-      }
-    });
-    const currentDay = dayjs(date);
 
     const { isDisabled, isBooked, isReserved, tooltipText } = getSlotStatus(
       timeSlot,
       todaysBookedSlots,
-      currentDay,
-      reservations
+      dayjs(date),
+      reservations,
+      providerZone
     );
 
     if (isDisabled) {
@@ -118,44 +102,55 @@ export async function generateClientTimeSlotsForDay(
     if (isReserved) {
       timeSlot.status = ReservationStatus.RESERVED;
     }
-
     timeSlot.tooltipText = tooltipText;
-
-    if (
-      (timeSlot.availableProviders && timeSlot.availableProviders.length > 0) ||
-      timeSlot.status !== ReservationStatus.AVAILABLE
-    ) {
-      result.push(timeSlot);
-    }
+    result.push(timeSlot);
   });
   return result;
 }
 
 /**
- * Get the status of a slot.
- * @param {Object} slot - The time slot object.
+ * The start instant of a booked or reserved slot: its `startsAt` when it
+ * has one, else its "HH:mm" read in the provider's zone (how bookings were
+ * stored before slots carried instants).
+ */
+function bookingStart(
+  booking: { date?: string; slot?: Slot | Slot[] },
+  fallbackDate: string,
+  providerZone: string
+): number | null {
+  const slot = Array.isArray(booking?.slot) ? booking.slot[0] : booking?.slot;
+  if (!slot) return null;
+  if (slot.startsAt) return Date.parse(String(slot.startsAt));
+  if (typeof slot.start !== 'string') return null;
+  return wallTimeToInstant(
+    booking.date ?? fallbackDate,
+    slot.start,
+    providerZone
+  );
+}
+
+/**
+ * Get the status of a slot, matching bookings by start instant.
+ * @param {Object} slot - The time slot object (with `startsAt`).
  * @returns {Object} The status and tooltip text for the slot.
  */
 export const getSlotStatus = (
   slot: Slot,
   todaysBookedSlots,
   selectedDate,
-  reservations
+  reservations,
+  providerZone: string = DEFAULT_PROVIDER_ZONE
 ) => {
-  const bookedSlot = todaysBookedSlots?.find(
-    (booked) => booked.slot.start === slot.start && booked.slot.end === slot.end
-  );
-  const currentTime = dayjs().tz(guessTZ);
-  const next24Hours = currentTime.add(24, 'hours');
+  const date = selectedDate.format(DATE_FORMAT);
+  const slotStart = slot.startsAt
+    ? Date.parse(String(slot.startsAt))
+    : wallTimeToInstant(date, String(slot.start), providerZone);
+  const sameStart = (booking) =>
+    bookingStart(booking, date, providerZone) === slotStart;
 
-  const slotStart = dayjs.tz(
-    `${selectedDate.format(DATE_FORMAT)} ${slot.start}`,
-    DATE_TIME_FORMAT,
-    guessTZ
-  );
-  const disabled = slotStart.isBefore(next24Hours);
+  const bookedSlot = todaysBookedSlots?.find(sameStart);
 
-  if (disabled) {
+  if (slotStart < Date.now() + 24 * 60 * 60 * 1000) {
     return { isDisabled: true, tooltipText: 'Please book in 24 hours ahead' };
   }
 
@@ -193,12 +188,7 @@ export const getSlotStatus = (
     }
   }
 
-  if (
-    reservations?.find(
-      (reserved) =>
-        reserved.slot.start === slot.start && reserved.slot.end === slot.end
-    )
-  ) {
+  if (reservations?.find(sameStart)) {
     return { isReserved: true, tooltipText: 'Reserved' };
   }
   return {};
