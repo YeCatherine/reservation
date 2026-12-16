@@ -8,13 +8,15 @@ import {
   View,
 } from 'react-native';
 import type { DialogProps } from '../contracts';
+import { Button } from './Button';
 import { useFormaTheme } from './context';
 import { useReducedMotion } from './hooks';
 import { FormaText } from './Text';
 
 /**
  * Modal dialog or bottom sheet on React Native's Modal. The system back
- * gesture/button and a tap on the overlay close it. When it opens, screen
+ * gesture/button (Android), the VoiceOver escape gesture (iOS), a tap on
+ * the overlay and, on sheets, a visible Close button close it. When it opens, screen
  * reader focus moves to the title. Reduce motion turns the animation off.
  */
 export function Dialog({
@@ -25,7 +27,7 @@ export function Dialog({
   children,
   variant = 'dialog',
 }: DialogProps): ReactElement {
-  const { theme } = useFormaTheme();
+  const { theme, platform } = useFormaTheme();
   const reduced = useReducedMotion();
   const titleRef = useRef<Text>(null);
   const sheet = variant === 'sheet';
@@ -63,6 +65,9 @@ export function Dialog({
         />
         <View
           accessibilityViewIsModal
+          // VoiceOver's escape gesture (two-finger Z): Modal's onRequestClose
+          // does not receive it.
+          onAccessibilityEscape={close}
           style={{
             width: '100%',
             maxWidth: sheet ? undefined : d.maxWidth,
@@ -87,13 +92,30 @@ export function Dialog({
               }}
             />
           )}
-          <FormaText
-            ref={titleRef}
-            variant="heading"
-            accessibilityRole="header"
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: theme.space['2'],
+              minHeight: sheet ? theme.target[platform] : undefined,
+            }}
           >
-            {title}
-          </FormaText>
+            <FormaText
+              ref={titleRef}
+              variant="heading"
+              accessibilityRole="header"
+              style={{ flex: 1 }}
+            >
+              {title}
+            </FormaText>
+            {sheet && (
+              // A visible way out for everyone; the overlay is hidden from
+              // assistive tech and not every sheet has its own button.
+              <Button variant="ghost" size="md" onPress={close}>
+                Close
+              </Button>
+            )}
+          </View>
           {description ? (
             <FormaText color={theme.color.textMuted}>{description}</FormaText>
           ) : null}

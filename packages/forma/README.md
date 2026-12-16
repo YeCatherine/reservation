@@ -11,7 +11,7 @@ Copy the tarball **and** its `.sha256` file into `vendor/`, verify, then install
   && npm install ./vendor/forma-ui-0.2.0.tgz   # records "file:vendor/forma-ui-0.2.0.tgz"
 ```
 
-Peer dependencies: `react` and `react-dom` >= 17 (tested with 17, 18 and 19). `react-native` >= 0.73 is an optional peer, needed only for `@forma/ui/native`.
+Peer dependencies: `react` >= 17 (tested with 17, 18 and 19). `react-dom` >= 17 is needed for the web entry (`@forma/ui`) and `react-native` >= 0.73 for `@forma/ui/native`; both are marked optional so each platform installs only its own.
 
 ## Use
 
@@ -27,15 +27,15 @@ import { Button, FormaProvider } from '@forma/ui';
 
 Without `mode` the theme follows `prefers-color-scheme`.
 
-**Next.js App Router:** the web bundle starts with `"use client"`, so Server Components (for example `app/layout.tsx`) can import and render `FormaProvider` and the components directly. Import the two CSS files in the root layout.
+**Next.js App Router:** the web bundle starts with `"use client"`, so Server Components (for example `app/layout.tsx`) can import and render `FormaProvider` and components whose props are serialisable. Props that are functions cannot cross from a Server Component to a Client Component: render `Tabs` (its child is a function of the selected tab) and anything with `onPress`/`onValueChange` handlers from a Client Component. Import the two CSS files in the root layout.
 
 **React Native components:** `@forma/ui/native` has the same components and props, rendered with React Native views:
 
 ```tsx
-import { Platform } from 'react-native';
 import { Button, FormaProvider } from '@forma/ui/native';
 
-<FormaProvider brand="pokedex" platform={Platform.OS}>
+// platform defaults to Platform.OS: ios or android, anything else uses web targets.
+<FormaProvider brand="pokedex">
   <Button onPress={save}>Save</Button>
 </FormaProvider>;
 ```
@@ -43,10 +43,10 @@ import { Button, FormaProvider } from '@forma/ui/native';
 - Each component sets its accessibility role, name (from `label` or its text) and state.
 - `IconButton` uses `label` as its accessible name.
 - `Input` and `Select` errors are announced and also exposed as the accessibility hint.
-- Toasts are announced with `announceForAccessibility` and live regions.
-- `Dialog` moves screen reader focus to its title and closes on the system back action.
+- Toasts are announced once: with `announceForAccessibility` on iOS and through a live region on Android (announcing both would make TalkBack read them twice).
+- `Dialog` moves screen reader focus to its title. It closes on the system back action (Android), the VoiceOver escape gesture (iOS) and a tap on the overlay; sheets (including `Select`'s options) also show a visible Close button.
 - Text follows the user's font size: scaling is allowed, there is no fixed `lineHeight`, and controls use `minHeight`.
-- Touch areas reach 44pt on iOS and 48dp on Android. When a control is drawn smaller, `hitSlop` makes up the difference, so leave that much space around it.
+- Touch areas reach 44pt on iOS and 48dp on Android. `Input`, `Select`, `Tabs` and `Chip` are at least that tall themselves (a chip draws its pill smaller inside a full-height target, and its remove button is a separate square). `Button` and `IconButton` may be drawn smaller and use `hitSlop` for the difference: touches outside the parent view never arrive, so leave that much space around them inside their parent.
 - Without `mode`, the brand's default mode is used. `OfflineBanner` cannot detect connectivity on native, so pass `online` yourself, for example from `@react-native-community/netinfo`.
 
 **React Native tokens:** `getTheme(brand, mode?, platform?)` from `@forma/ui/native/tokens`. Pass `Platform.OS` so minimum targets resolve to 44 (iOS), 48 (Android) or 44 (web); without a platform the strictest value (48) is used.

@@ -1,6 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Checkbox, Chip, Tabs } from '../../src/native';
 import {
   byRole,
@@ -85,6 +85,28 @@ describe('native Chip', () => {
     expect(screen.queryByText('☀')).toBeNull();
   });
 
+  it.each(themes)(
+    'real target boxes, no slop, remove is a separate square: $brand/$mode/$platform',
+    ({ brand, mode, platform }) => {
+      renderIn(
+        <Chip label="Morning" onPress={() => {}} onRemove={() => {}} />,
+        { brand, mode, platform }
+      );
+      const toggle = screen.getByRole('button', { name: 'Morning' });
+      const remove = screen.getByRole('button', { name: 'Remove Morning' });
+      for (const node of [toggle, remove]) {
+        // No hitSlop: it would overlap the sibling or leave the parent.
+        expect(node.props.hitSlop).toBeUndefined();
+        expect(
+          StyleSheet.flatten(node.props.style).minHeight
+        ).toBeGreaterThanOrEqual(minTarget[platform]);
+      }
+      const square = StyleSheet.flatten(remove.props.style);
+      expect(square.minWidth).toBeGreaterThanOrEqual(minTarget[platform]);
+      expect(square.minWidth).toBe(square.minHeight);
+    }
+  );
+
   it('static chip is plain text, not a button', () => {
     renderIn(<Chip label="Booked" />);
     expect(screen.queryByRole('button')).toBeNull();
@@ -128,6 +150,54 @@ describe('native Tabs', () => {
     expect(
       screen.getByRole('tab', { name: 'Day' }).props.accessibilityState
     ).toMatchObject({ selected: true });
+  });
+});
+
+describe('Tabs targets', () => {
+  it.each(themes)(
+    'each tab is at least the platform minimum without slop: $brand/$mode/$platform',
+    ({ brand, mode, platform }) => {
+      renderIn(<Tabs items={tabs}>{(id) => <Text>{id}</Text>}</Tabs>, {
+        brand,
+        mode,
+        platform,
+      });
+      for (const tab of screen.getAllByRole('tab')) {
+        expect(tab.props.hitSlop).toBeUndefined();
+        expect(
+          StyleSheet.flatten(tab.props.style).minHeight
+        ).toBeGreaterThanOrEqual(minTarget[platform]);
+      }
+    }
+  );
+});
+
+describe('touchArea (test helper) honours the parent box', () => {
+  it('slop beyond a row parent does not count', () => {
+    const { root } = renderIn(
+      <View style={{ flexDirection: 'row' }}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={{ top: 8, bottom: 8 }}
+          style={{ minHeight: 32 }}
+        />
+      </View>
+    );
+    expect(touchArea(screen.getByRole('button')).height).toBe(32);
+    expect(root).toBeTruthy();
+  });
+
+  it('slop inside a parent with room counts', () => {
+    renderIn(
+      <View style={{ flexDirection: 'row', minHeight: 48 }}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={{ top: 8, bottom: 8 }}
+          style={{ minHeight: 32 }}
+        />
+      </View>
+    );
+    expect(touchArea(screen.getByRole('button')).height).toBe(48);
   });
 });
 

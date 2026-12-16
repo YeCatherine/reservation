@@ -5,7 +5,7 @@ import { useFormaTheme } from './context';
 import { Dialog } from './Dialog';
 import { Field } from './Field';
 import { fieldHint, useControllable } from './hooks';
-import { hitSlopFor } from './target';
+import { targetHeight } from './target';
 import { FormaText } from './Text';
 
 /**
@@ -42,9 +42,8 @@ export function Select({
         accessibilityState={{ disabled, expanded: open }}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        hitSlop={hitSlopFor(t.minTarget, t.height)}
         style={{
-          minHeight: t.height,
+          minHeight: targetHeight(t.minTarget, t.height),
           paddingHorizontal: t.paddingX,
           borderRadius: t.radius,
           borderWidth: error ? 2 : 1,
@@ -88,9 +87,8 @@ export function Select({
                   setCurrent(option.value);
                   setOpen(false);
                 }}
-                hitSlop={hitSlopFor(t.minTarget, t.optionHeight)}
                 style={{
-                  minHeight: t.optionHeight,
+                  minHeight: targetHeight(t.minTarget, t.optionHeight),
                   paddingHorizontal: t.paddingX,
                   justifyContent: 'center',
                   borderRadius: t.radius,

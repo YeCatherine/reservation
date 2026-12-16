@@ -2,13 +2,14 @@ import type { ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 import type { ChipProps } from '../contracts';
 import { useFormaTheme } from './context';
-import { hitSlopFor } from './target';
+import { targetHeight } from './target';
 import { FormaText } from './Text';
 
 /**
  * A toggle chip when `onPress` is given (announced as selected or not),
  * otherwise static text. `onRemove` adds a separate "Remove <label>"
- * button. Both buttons reach the platform minimum through hitSlop.
+ * button. Both buttons are at least the platform minimum (44pt / 48dp)
+ * tall; the pill itself is drawn at the chip height.
  */
 export function Chip({
   label,
@@ -34,8 +35,13 @@ export function Chip({
       </FormaText>
     </>
   );
+  // Touch targets are real boxes, minTarget tall: the pill is drawn
+  // c.height tall in the middle, and the space above and below is part of
+  // each button (hitSlop past the chip's own bounds would never fire).
+  const target = targetHeight(c.minTarget, c.height);
+  const inset = (target - c.height) / 2;
   const row = {
-    minHeight: c.height,
+    minHeight: target,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: theme.space['1'],
@@ -47,18 +53,30 @@ export function Chip({
         flexDirection: 'row',
         alignItems: 'center',
         alignSelf: 'flex-start',
-        borderRadius: c.radius,
-        borderWidth: 1,
-        borderColor: selected ? c.selectedBorder : c.border,
-        backgroundColor: selected ? c.selectedBg : c.bg,
+        minHeight: target,
       }}
     >
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          top: inset,
+          bottom: inset,
+          borderRadius: c.radius,
+          borderWidth: 1,
+          borderColor: selected ? c.selectedBorder : c.border,
+          backgroundColor: selected ? c.selectedBg : c.bg,
+        }}
+      />
       {onPress ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected }}
           onPress={onPress}
-          hitSlop={hitSlopFor(c.minTarget, c.height)}
           style={row}
         >
           {content}
@@ -67,14 +85,15 @@ export function Chip({
         <View style={row}>{content}</View>
       )}
       {onRemove && (
+        // A separate square next to the label: no slop, so it never
+        // overlaps the toggle.
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Remove ${label}`}
           onPress={onRemove}
-          hitSlop={hitSlopFor(c.minTarget, c.height, c.height)}
           style={{
-            minWidth: c.height,
-            minHeight: c.height,
+            minWidth: target,
+            minHeight: target,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -82,7 +101,7 @@ export function Chip({
           <FormaText
             accessibilityElementsHidden
             importantForAccessibility="no"
-            color={c.fg}
+            color={selected ? c.selectedFg : c.fg}
           >
             ×
           </FormaText>

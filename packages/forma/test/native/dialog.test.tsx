@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Modal, Text } from 'react-native';
-import { Button, Dialog } from '../../src/native';
+import { Button, Dialog, Select } from '../../src/native';
 import { fontScalingViolations, renderIn } from './helpers';
 
 afterEach(() => {
@@ -102,5 +102,56 @@ describe('native Dialog', () => {
       />
     );
     expect(fontScalingViolations(root)).toEqual([]);
+  });
+});
+
+describe('closing without sight (VoiceOver escape, visible Close)', () => {
+  const panel = () =>
+    screen.UNSAFE_root.find(
+      (n) => typeof n.type === 'string' && n.props.accessibilityViewIsModal
+    );
+
+  it.each(['dialog', 'sheet'] as const)(
+    '%s: the VoiceOver escape gesture closes it',
+    (variant) => {
+      const onOpenChange = jest.fn();
+      renderIn(
+        <Dialog open onOpenChange={onOpenChange} title="T" variant={variant} />
+      );
+      act(() => panel().props.onAccessibilityEscape());
+      expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    }
+  );
+
+  it('a sheet has a visible, labelled Close button', () => {
+    const onOpenChange = jest.fn();
+    renderIn(
+      <Dialog open onOpenChange={onOpenChange} title="T" variant="sheet" />
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('Select: the open sheet can be closed without choosing', () => {
+    const onValueChange = jest.fn();
+    renderIn(
+      <Select
+        label="Zone"
+        options={[
+          { value: 'a', label: 'Pacific' },
+          { value: 'b', label: 'Eastern' },
+        ]}
+        onValueChange={onValueChange}
+      />
+    );
+    fireEvent.press(screen.getByRole('button', { name: 'Zone' }));
+    expect(screen.getByRole('radio', { name: 'Pacific' })).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('radio', { name: 'Pacific' })).toBeNull();
+    // Escape works too.
+    fireEvent.press(screen.getByRole('button', { name: 'Zone' }));
+    act(() => panel().props.onAccessibilityEscape());
+    expect(screen.queryByRole('radio', { name: 'Pacific' })).toBeNull();
+    expect(onValueChange).not.toHaveBeenCalled();
   });
 });

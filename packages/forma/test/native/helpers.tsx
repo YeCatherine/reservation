@@ -43,9 +43,74 @@ type Box = {
   minHeight?: number;
 };
 
+/** Visual size from style: height (or minHeight when the box can grow). */
+function visualBox(node: ReactTestInstance): { h: number; w: number } {
+  const style = (StyleSheet.flatten(node.props.style) ?? {}) as Box;
+  return {
+    h: style.height ?? style.minHeight ?? 0,
+    w: style.width ?? style.minWidth ?? 0,
+  };
+}
+
+/** Nearest host (string-typed) ancestor. */
+function hostParent(node: ReactTestInstance): ReactTestInstance | null {
+  let cur = node.parent;
+  while (cur && typeof cur.type !== 'string') cur = cur.parent;
+  return cur;
+}
+
+/** Nearest host descendants (skipping composite components). */
+function hostChildren(node: ReactTestInstance): ReactTestInstance[] {
+  return node.children.flatMap((child) =>
+    typeof child === 'string'
+      ? []
+      : typeof child.type === 'string'
+        ? [child]
+        : hostChildren(child)
+  );
+}
+
+/**
+ * Upper bound of the parent's box. React Native never delivers touches
+ * outside the parent view, so hitSlop past it does not count. Without an
+ * explicit size, a row is as tall as its tallest child and as wide as all
+ * of them; a column is as tall as all of them and stretches across.
+ */
+function parentBounds(node: ReactTestInstance): { h: number; w: number } {
+  const parent = hostParent(node);
+  if (!parent) return { h: Infinity, w: Infinity };
+  const style = (StyleSheet.flatten(parent.props.style) ?? {}) as Box & {
+    flexDirection?: string;
+  } & Record<string, unknown>;
+  const kids = hostChildren(parent).map(visualBox);
+  const row = style.flexDirection?.startsWith('row') ?? false;
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  // Padding is inside the parent's bounds, so slop may reach into it.
+  const pad = (side: 'Top' | 'Bottom' | 'Left' | 'Right') => {
+    const axis =
+      side === 'Top' || side === 'Bottom' ? 'Vertical' : 'Horizontal';
+    const v =
+      style[`padding${side}`] ?? style[`padding${axis}`] ?? style.padding;
+    return typeof v === 'number' ? v : 0;
+  };
+  return {
+    h:
+      style.height ??
+      style.minHeight ??
+      (row ? Math.max(0, ...kids.map((k) => k.h)) : sum(kids.map((k) => k.h))) +
+        pad('Top') +
+        pad('Bottom'),
+    w:
+      style.width ??
+      style.minWidth ??
+      (row ? sum(kids.map((k) => k.w)) + pad('Left') + pad('Right') : Infinity),
+  };
+}
+
 /**
  * Touch area of a host element: its visual size (height, or minHeight when
- * the control can grow) plus hitSlop on each side.
+ * the control can grow) plus hitSlop on each side, clamped to the parent's
+ * box (touches outside the parent never reach the control).
  */
 export function touchArea(node: ReactTestInstance) {
   const style = StyleSheet.flatten(node.props.style) as Box;
@@ -55,15 +120,18 @@ export function touchArea(node: ReactTestInstance) {
     left?: number;
     right?: number;
   };
-  const h =
-    (style.height ?? style.minHeight ?? 0) +
-    (slop.top ?? 0) +
-    (slop.bottom ?? 0);
+  const own = visualBox(node);
+  const bounds = parentBounds(node);
+  const h = Math.min(
+    own.h + (slop.top ?? 0) + (slop.bottom ?? 0),
+    Math.max(own.h, bounds.h)
+  );
   const w =
     style.width ?? style.minWidth
-      ? (style.width ?? style.minWidth ?? 0) +
-        (slop.left ?? 0) +
-        (slop.right ?? 0)
+      ? Math.min(
+          own.w + (slop.left ?? 0) + (slop.right ?? 0),
+          Math.max(own.w, bounds.w)
+        )
       : undefined;
   return { height: h, width: w, style, slop };
 }

@@ -65,10 +65,10 @@ function Screen() {
           { id: 'w', label: 'Week' },
         ]}
       >
-        {(id) => <Text>{id}</Text>}
+        {(id) => <Text style={{ color: theme.color.text }}>{id}</Text>}
       </Tabs>
       <Card onPress={() => {}} accessibilityLabel="Slot">
-        <Text>Slot</Text>
+        <Text style={{ color: theme.color.text }}>Slot</Text>
       </Card>
       <Progress label="Upload" value={30} />
       <EmptyState title="No bookings" description="Pick a day" />
@@ -152,8 +152,8 @@ describe.each(themes)(
           n.props.accessible !== false
       );
       // 12 buttons, icon button, select, checkbox, 3 chip buttons, 2 tabs, card,
-      // retry, dialog button, toast action and 2 dismiss buttons.
-      expect(interactive).toHaveLength(26);
+      // retry, sheet Close, dialog button, toast action and 2 dismiss buttons.
+      expect(interactive).toHaveLength(27);
       const small = interactive
         .map((n) => ({
           name: n.props.accessibilityLabel ?? String(n.props.accessibilityRole),
@@ -176,7 +176,11 @@ describe.each(themes)(
       for (const node of texts) {
         if (exempt(node)) continue;
         const color = (StyleSheet.flatten(node.props.style) ?? {}).color;
-        if (typeof color !== 'string') continue; // test fixtures' own <Text>
+        // Without a colour RN draws black, whatever the theme.
+        if (typeof color !== 'string') {
+          failures.push(`${String(node.props.children)} has no colour`);
+          continue;
+        }
         const ratio = contrastRatio(color, backgroundOf(node.parent!, canvas));
         if (ratio < 4.5)
           failures.push(

@@ -12,6 +12,7 @@ import {
   Skeleton,
   ToastProvider,
   useToast,
+  type NativePlatform,
   type ToastApi,
 } from '../../src/native';
 import { byRole, minTarget, renderIn, touchArea } from './helpers';
@@ -26,11 +27,12 @@ function Capture() {
   api = useToast();
   return null;
 }
-const renderToasts = () =>
+const renderToasts = (platform: NativePlatform = 'ios') =>
   renderIn(
     <ToastProvider>
       <Capture />
-    </ToastProvider>
+    </ToastProvider>,
+    { platform }
   );
 
 describe('native Toast', () => {
@@ -53,6 +55,27 @@ describe('native Toast', () => {
     expect(urgent.props.accessibilityRole).toBe('alert');
     expect(urgent.props.accessibilityLiveRegion).toBe('assertive');
   });
+
+  it.each<[NativePlatform, number, string]>([
+    // accessibilityLiveRegion is Android-only; iOS ignores it.
+    ['ios', 1, 'polite'],
+    ['android', 0, 'polite'],
+  ])(
+    '%s: announced exactly once (announcement %i, live region %s)',
+    (platform, announcements, liveRegion) => {
+      const announce = jest
+        .spyOn(AccessibilityInfo, 'announceForAccessibility')
+        .mockImplementation(() => {});
+      renderToasts(platform);
+      act(() => {
+        api.show({ title: 'Saved', tone: 'success' });
+      });
+      expect(announce).toHaveBeenCalledTimes(announcements);
+      expect(
+        screen.getByTestId('forma-toast-success').props.accessibilityLiveRegion
+      ).toBe(liveRegion);
+    }
+  );
 
   it('auto-dismisses after the duration; dismiss button is labelled', () => {
     jest.useFakeTimers();

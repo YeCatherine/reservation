@@ -8,7 +8,7 @@ import type { InputProps } from '../contracts';
 import { useFormaTheme } from './context';
 import { Field } from './Field';
 import { fieldHint } from './hooks';
-import { hitSlopFor } from './target';
+import { targetHeight } from './target';
 
 type Kind = NonNullable<InputProps['type']>;
 
@@ -72,9 +72,8 @@ export function Input({
           setFocused(false);
           rest.onBlur?.(event);
         }}
-        hitSlop={hitSlopFor(t.minTarget, t.height)}
         style={{
-          minHeight: t.height,
+          minHeight: targetHeight(t.minTarget, t.height),
           paddingHorizontal: t.paddingX,
           borderRadius: t.radius,
           borderWidth: focused || error ? 2 : 1,

@@ -76,6 +76,9 @@
     "react-native": ">=0.73"
   },
   "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    },
     "react-native": {
       "optional": true
     }

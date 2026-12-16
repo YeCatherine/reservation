@@ -34,7 +34,7 @@ function ToastItem({
   screenReader: boolean;
   onDismiss: (id: number) => void;
 }): ReactElement {
-  const { theme } = useFormaTheme();
+  const { theme, platform } = useFormaTheme();
   const t = theme.component.toast;
   const { id, duration = DEFAULT_TOAST_DURATION } = toast;
   // There is no hover on touch screens: with a screen reader running, a
@@ -74,7 +74,15 @@ function ToastItem({
           </FormaText>
         ) : null}
         {toast.action && (
-          <View style={{ alignSelf: 'flex-start' }}>
+          // As tall as a full target: the small button's hitSlop must stay
+          // inside this wrapper to receive touches.
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              minHeight: theme.target[platform],
+              justifyContent: 'center',
+            }}
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -107,7 +115,7 @@ export function ToastProvider({
 }: {
   children?: ReactNode;
 }): ReactElement {
-  const { theme } = useFormaTheme();
+  const { theme, platform } = useFormaTheme();
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const [screenReader, setScreenReader] = useState(false);
   const nextId = useRef(0);
@@ -130,15 +138,22 @@ export function ToastProvider({
   const dismiss = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
-  const show = useCallback((options: ToastOptions) => {
-    const id = ++nextId.current;
-    setToasts((current) => [
-      ...current,
-      { ...options, id, tone: options.tone ?? 'info' },
-    ]);
-    AccessibilityInfo.announceForAccessibility(spoken(options));
-    return id;
-  }, []);
+  const show = useCallback(
+    (options: ToastOptions) => {
+      const id = ++nextId.current;
+      setToasts((current) => [
+        ...current,
+        { ...options, id, tone: options.tone ?? 'info' },
+      ]);
+      // Android reads the toast's live region; announcing as well would make
+      // TalkBack speak it twice. iOS has no live regions, so it announces.
+      if (platform !== 'android') {
+        AccessibilityInfo.announceForAccessibility(spoken(options));
+      }
+      return id;
+    },
+    [platform]
+  );
   const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
 
   return (

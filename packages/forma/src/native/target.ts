@@ -1,6 +1,16 @@
 import type { Insets } from 'react-native';
 
 /**
+ * Height for a control that must itself be a full target: the visual
+ * height, raised to the platform minimum. Prefer this to hitSlop where the
+ * control sits in a row or at the edge of its parent, because touches
+ * outside the parent never reach it.
+ */
+export function targetHeight(minTarget: number, height: number): number {
+  return Math.max(minTarget, height);
+}
+
+/**
  * hitSlop that grows a control's touch area to `minTarget` (44pt iOS, 48dp
  * Android) when its visual size is smaller. Undefined when already large
  * enough. Parents need at least this much free space around the control:

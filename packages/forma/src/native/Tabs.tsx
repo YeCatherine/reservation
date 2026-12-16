@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import type { TabsProps } from '../contracts';
 import { useFormaTheme } from './context';
 import { useControllable } from './hooks';
-import { hitSlopFor } from './target';
+import { targetHeight } from './target';
 import { FormaText } from './Text';
 
 /**
@@ -56,9 +56,8 @@ export function Tabs({
               }}
               disabled={item.disabled}
               onPress={() => setSelected(item.id)}
-              hitSlop={hitSlopFor(theme.target[platform], t.height)}
               style={{
-                minHeight: t.height,
+                minHeight: targetHeight(theme.target[platform], t.height),
                 justifyContent: 'center',
                 borderBottomWidth: t.indicatorHeight,
                 borderBottomColor: isSelected
