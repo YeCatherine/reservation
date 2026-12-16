@@ -491,6 +491,140 @@ describe('availability', () => {
   });
 });
 
+describe('team', () => {
+  const window = {
+    startsAt: '2026-06-15T15:00:00Z',
+    endsAt: '2026-06-15T17:00:00Z',
+    timezone: 'America/Los_Angeles',
+  };
+  const share = (
+    owner: string,
+    handle: string,
+    permission: 'view' | 'manage'
+  ) =>
+    as(owner).PUT('/team/{handle}', {
+      params: { path: { handle } },
+      body: { permission },
+    });
+  const unshare = (owner: string, handle: string) =>
+    as(owner).DELETE('/team/{handle}', { params: { path: { handle } } });
+  const onP1 = { params: { query: { providerId: P1 } } };
+
+  it('lets an owner add, list, change and remove a member', async () => {
+    const added = await share(P1, 'provider2', 'view');
+    expect(added.response.status).toBe(200);
+    expect(added.data).toMatchObject({
+      member: { id: P2, handle: 'provider2', displayName: 'Provider B' },
+      permission: 'view',
+    });
+    expect((await as(P1).GET('/team')).data).toEqual([added.data]);
+    expect((await as(P2).GET('/team/calendars')).data).toMatchObject([
+      { provider: { id: P1, handle: 'provider1' }, permission: 'view' },
+    ]);
+    // The member's own team is a different list.
+    expect((await as(P2).GET('/team')).data).toEqual([]);
+
+    const changed = await share(P1, 'provider2', 'manage');
+    expect(changed.data?.permission).toBe('manage');
+    expect((await as(P1).GET('/team')).data).toHaveLength(1);
+
+    expect((await unshare(P1, 'provider2')).response.status).toBe(204);
+    expect((await as(P2).GET('/team/calendars')).data).toEqual([]);
+    expect((await unshare(P1, 'provider2')).response.status).toBe(404);
+  });
+
+  it('refuses clients, oneself, clients as members and bad input', async () => {
+    expect((await share(C1, 'provider2', 'view')).response.status).toBe(403);
+    expect((await as(C1).GET('/team')).response.status).toBe(403);
+    expect((await share(P1, 'client1', 'view')).response.status).toBe(404);
+    expect((await share(P1, 'nobody', 'view')).response.status).toBe(404);
+    expect((await share(P1, 'provider1', 'manage')).response.status).toBe(422);
+    const bad = await as(P1).PUT('/team/{handle}', {
+      params: { path: { handle: 'provider2' } },
+      body: { permission: 'owner' as 'view' },
+    });
+    expect(bad.response.status).toBe(400);
+  });
+
+  it('lets a viewer see the calendar but not change it', async () => {
+    await share(P1, 'provider2', 'view');
+    const own = await as(P1).GET('/availability');
+    const seen = await as(P2).GET('/availability', onP1);
+    expect(seen.response.status).toBe(200);
+    expect(seen.data).toEqual(own.data);
+    expect((await as(P2).GET('/reservations', onP1)).data).toEqual(
+      (await as(P1).GET('/reservations')).data
+    );
+    expect(
+      (await as(P2).POST('/availability', { ...onP1, body: window })).response
+        .status
+    ).toBe(403);
+    const withdraw = await as(P2).DELETE('/availability/{availabilityId}', {
+      params: {
+        path: { availabilityId: own.data![0].id },
+        query: { providerId: P1 },
+      },
+    });
+    expect(withdraw.response.status).toBe(403);
+    expect((await as(P1).GET('/availability')).data).toEqual(own.data);
+  });
+
+  it("lets a manager publish and withdraw on the owner's calendar", async () => {
+    await share(P1, 'provider2', 'manage');
+    const created = await as(P2).POST('/availability', {
+      ...onP1,
+      body: window,
+    });
+    expect(created.response.status).toBe(201);
+    expect(created.data).toMatchObject({ providerId: P1, slotCount: 8 });
+    const ids = async (user: string) =>
+      (await as(user).GET('/availability')).data?.map((a) => a.id);
+    expect(await ids(P1)).toContain(created.data!.id);
+    expect(await ids(P2)).not.toContain(created.data!.id);
+    expect(
+      (await as(P2).POST('/availability', { ...onP1, body: window })).response
+        .status
+    ).toBe(409);
+    const gone = await as(P2).DELETE('/availability/{availabilityId}', {
+      params: {
+        path: { availabilityId: created.data!.id },
+        query: { providerId: P1 },
+      },
+    });
+    expect(gone.response.status).toBe(204);
+    expect(await ids(P1)).not.toContain(created.data!.id);
+  });
+
+  it('hides calendars that are not shared, and access ends when removed', async () => {
+    expect((await as(P2).GET('/availability', onP1)).response.status).toBe(404);
+    expect((await as(P2).GET('/reservations', onP1)).response.status).toBe(404);
+    expect((await as(C1).GET('/availability', onP1)).response.status).toBe(403);
+    expect((await as(C1).GET('/reservations', onP1)).response.status).toBe(403);
+    const badId = await as(P2).GET('/availability', {
+      params: { query: { providerId: 'not-a-uuid' } },
+    });
+    expect(badId.response.status).toBe(400);
+
+    await share(P1, 'provider2', 'manage');
+    await unshare(P1, 'provider2');
+    expect(
+      (await as(P2).POST('/availability', { ...onP1, body: window })).response
+        .status
+    ).toBe(404);
+  });
+
+  it('removes memberships with the member', async () => {
+    await share(P1, 'provider2', 'manage');
+    // Provider B's fixture bookings keep their slots; clear them first.
+    await db.query(
+      'DELETE FROM reservations r USING slots s WHERE s.id = r.slot_id AND s.provider_id = $1',
+      [P2]
+    );
+    await db.query('DELETE FROM users WHERE id = $1', [P2]);
+    expect((await as(P1).GET('/team')).data).toEqual([]);
+  });
+});
+
 describe('the contract', () => {
   it('is served and the health check reaches the database', async () => {
     const health = await client().GET('/health');

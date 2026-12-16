@@ -29,6 +29,7 @@ describe('migration files', () => {
       '0001_users',
       '0002_availability_slots',
       '0003_reservations',
+      '0004_team_members',
     ]);
     for (const m of all) expect(m.down.trim()).not.toBe('');
   });
@@ -72,16 +73,18 @@ describe('up and down', () => {
       'index:schema_migrations_pkey',
       'table:schema_migrations',
     ]);
-    expect(await migrateUp(db)).toEqual(['0001', '0002', '0003']);
+    expect(await migrateUp(db)).toEqual(['0001', '0002', '0003', '0004']);
     expect(await tables(db)).toEqual([
       'availability',
       'reservations',
       'schema_migrations',
       'slots',
+      'team_members',
       'users',
     ]);
     expect(await migrateUp(db)).toEqual([]); // idempotent
     expect(await migrateDown(db, { steps: Infinity })).toEqual([
+      '0004',
       '0003',
       '0002',
       '0001',
@@ -122,7 +125,7 @@ describe('up and down', () => {
 
   it('a failing migration leaves nothing behind', async () => {
     const broken: Migration = {
-      version: '0004',
+      version: '0099',
       name: 'broken',
       checksum: 'b',
       down: 'SELECT 1',
@@ -135,6 +138,7 @@ describe('up and down', () => {
       '0001',
       '0002',
       '0003',
+      '0004',
     ]);
     expect(await tables(db)).not.toContain('half_done');
   });
@@ -142,7 +146,7 @@ describe('up and down', () => {
   it('DDL is rolled back when recording the migration fails', async () => {
     // The up SQL succeeds; the bookkeeping insert fails (name is NOT NULL).
     const unrecordable = {
-      version: '0004',
+      version: '0099',
       name: null as unknown as string,
       checksum: 'c',
       down: 'SELECT 1',
@@ -158,11 +162,11 @@ describe('up and down', () => {
     const other = await connect();
     try {
       const [a, b] = await Promise.all([migrateUp(db), migrateUp(other)]);
-      expect([...a, ...b].sort()).toEqual(['0001', '0002', '0003']);
+      expect([...a, ...b].sort()).toEqual(['0001', '0002', '0003', '0004']);
       const { rows } = await db.query(
         'SELECT count(*)::int AS n FROM schema_migrations'
       );
-      expect(rows[0].n).toBe(3);
+      expect(rows[0].n).toBe(4);
     } finally {
       await other.end();
     }

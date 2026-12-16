@@ -21,6 +21,32 @@ const id = (name: string, description: string) => ({
 });
 
 const Instant = { type: 'string', format: 'date-time' } as const;
+const Handle = {
+  type: 'string',
+  pattern: '^[a-z0-9_-]{3,32}$',
+} as const;
+const Permission = {
+  type: 'string',
+  enum: ['view', 'manage'],
+  description:
+    'view: see opening hours and bookings. manage: also publish and withdraw opening hours.',
+} as const;
+/** Lets a team member work on a calendar shared with them. */
+const calendar = {
+  name: 'providerId',
+  in: 'query',
+  required: false,
+  description:
+    'A provider whose calendar is shared with you (GET /team/calendars). Default: your own.',
+  schema: { type: 'string', format: 'uuid' },
+} as const;
+const handle = {
+  name: 'handle',
+  in: 'path',
+  required: true,
+  description: "The member's handle, e.g. provider2.",
+  schema: Handle,
+} as const;
 
 export const schemas = {
   Error: {
@@ -168,6 +194,24 @@ export const schemas = {
       slotCount: { type: 'integer', minimum: 1 },
     },
   },
+  TeamGrant: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['permission'],
+    properties: { permission: Permission },
+  },
+  TeamMember: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['member', 'permission'],
+    properties: { member: ref('User'), permission: Permission },
+  },
+  SharedCalendar: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['provider', 'permission'],
+    properties: { provider: ref('User'), permission: Permission },
+  },
 } as const;
 
 export const document = {
@@ -269,13 +313,17 @@ export const document = {
         operationId: 'listReservations',
         security: bearer,
         description:
-          'A client sees their own reservations; a provider sees those on their slots.',
+          'A client sees their own reservations; a provider sees those on their slots, or on a calendar shared with them.',
+        parameters: [calendar],
         responses: {
           200: {
             description: 'Newest slot first.',
             content: json({ type: 'array', items: ref('Reservation') }),
           },
+          400: error('Invalid providerId.'),
           401: error('Missing or invalid token.'),
+          403: error('A client asked for a calendar.'),
+          404: error('That calendar is not shared with you.'),
         },
       },
       post: {
@@ -360,13 +408,17 @@ export const document = {
       get: {
         operationId: 'listAvailability',
         security: bearer,
+        parameters: [calendar],
         responses: {
           200: {
-            description: 'Your windows, in time order. Providers only.',
+            description:
+              "The calendar's windows, in time order. Providers only.",
             content: json({ type: 'array', items: ref('Availability') }),
           },
+          400: error('Invalid providerId.'),
           401: error('Missing or invalid token.'),
           403: error('Not a provider.'),
+          404: error('That calendar is not shared with you.'),
         },
       },
       post: {
@@ -374,16 +426,18 @@ export const document = {
         security: bearer,
         description:
           'Publishes a window, cut into 15-minute slots. Times must be in the future, on 15-minute boundaries, at most 16 hours apart.',
+        parameters: [calendar],
         requestBody: { required: true, content: json(ref('NewAvailability')) },
         responses: {
           201: {
             description: 'Published.',
             content: json(ref('Availability')),
           },
-          400: error('Invalid body, zone or times.'),
+          400: error('Invalid body, zone, times or providerId.'),
           401: error('Missing or invalid token.'),
-          403: error('Not a provider.'),
-          409: error('Overlaps one of your windows.'),
+          403: error('Not a provider, or view-only access to the calendar.'),
+          404: error('That calendar is not shared with you.'),
+          409: error('Overlaps one of the calendar windows.'),
         },
       },
     },
@@ -391,13 +445,77 @@ export const document = {
       delete: {
         operationId: 'withdrawAvailability',
         security: bearer,
-        parameters: [id('availabilityId', 'One of your windows.')],
+        parameters: [
+          id('availabilityId', 'A window on the calendar.'),
+          calendar,
+        ],
         responses: {
           204: { description: 'Withdrawn with its slots.' },
+          400: error('Invalid id or providerId.'),
+          401: error('Missing or invalid token.'),
+          403: error('Not a provider, or view-only access to the calendar.'),
+          404: error('Not a window on the calendar, or not shared with you.'),
+          409: error('Someone has reserved one of its slots.'),
+        },
+      },
+    },
+    '/team': {
+      get: {
+        operationId: 'listTeam',
+        security: bearer,
+        description: 'Providers who may work on your calendar. Providers only.',
+        responses: {
+          200: {
+            description: 'By name.',
+            content: json({ type: 'array', items: ref('TeamMember') }),
+          },
           401: error('Missing or invalid token.'),
           403: error('Not a provider.'),
-          404: error('Not one of your windows.'),
-          409: error('Someone has reserved one of its slots.'),
+        },
+      },
+    },
+    '/team/calendars': {
+      get: {
+        operationId: 'listSharedCalendars',
+        security: bearer,
+        description: 'Calendars other providers share with you.',
+        responses: {
+          200: {
+            description: 'By name.',
+            content: json({ type: 'array', items: ref('SharedCalendar') }),
+          },
+          401: error('Missing or invalid token.'),
+          403: error('Not a provider.'),
+        },
+      },
+    },
+    '/team/{handle}': {
+      put: {
+        operationId: 'setTeamMember',
+        security: bearer,
+        description:
+          'Adds a provider to your team, or changes their permission.',
+        parameters: [handle],
+        requestBody: { required: true, content: json(ref('TeamGrant')) },
+        responses: {
+          200: { description: 'Saved.', content: json(ref('TeamMember')) },
+          400: error('Invalid handle or body.'),
+          401: error('Missing or invalid token.'),
+          403: error('Not a provider.'),
+          404: error('No provider with that handle.'),
+          422: error('That is you.'),
+        },
+      },
+      delete: {
+        operationId: 'removeTeamMember',
+        security: bearer,
+        parameters: [handle],
+        responses: {
+          204: { description: 'Removed; their access ends at once.' },
+          400: error('Invalid handle.'),
+          401: error('Missing or invalid token.'),
+          403: error('Not a provider.'),
+          404: error('Not on your team.'),
         },
       },
     },

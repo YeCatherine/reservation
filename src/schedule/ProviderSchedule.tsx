@@ -23,7 +23,12 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
-import type { Availability, Reservation } from '@reservation/api/client';
+import type {
+  Availability,
+  Reservation,
+  SharedCalendar,
+  TeamMember,
+} from '@reservation/api/client';
 import {
   api,
   clearSession,
@@ -55,6 +60,10 @@ const dayLabel = (date: string) => dayjs.utc(date).format('ddd D MMM');
 const hourLabel = (h: number) => dayjs.utc('2000-01-01').hour(h).format('h A');
 
 type Notice = { kind: 'ok' | 'error'; text: string };
+type Access = TeamMember['permission'];
+
+const accessText = (permission: Access) =>
+  permission === 'manage' ? 'Can manage' : 'Can view';
 
 function zoneName(zone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -76,13 +85,30 @@ const bookingText = (r: Reservation, zone: string) =>
 /**
  * A provider's week on the Reservation API: opening hours and the visits
  * booked in them, as a week grid (wide screens) or an agenda, plus adding
- * and withdrawing opening hours. Times show in the provider's zone.
+ * and withdrawing opening hours. Times show in the calendar owner's zone.
+ *
+ * Team: a provider lets other providers view ("Can view") or also edit
+ * ("Can manage") their calendar; a member picks the shared calendar in
+ * "Calendar". The API enforces the permission; the page only hides what
+ * the member cannot do.
  */
 export default function ProviderSchedule() {
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
   const [session, setSession] = useState<Session | null>(() => loadSession());
-  const zone = session?.user.timezone ?? dayjs.tz.guess();
+  const [calendars, setCalendars] = useState<SharedCalendar[]>([]);
+  /** The provider id of a shared calendar; '' for one's own. */
+  const [calendarId, setCalendarId] = useState('');
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [teamForm, setTeamForm] = useState<{ handle: string; access: Access }>({
+    handle: '',
+    access: 'view',
+  });
+  const [teamNotice, setTeamNotice] = useState<Notice | null>(null);
+  const shared = calendars.find((c) => c.provider.id === calendarId);
+  const owner = shared?.provider ?? session?.user;
+  const canManage = !shared || shared.permission === 'manage';
+  const zone = owner?.timezone ?? dayjs.tz.guess();
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date(), zone));
   const [windows, setWindows] = useState<Availability[]>([]);
   const [bookings, setBookings] = useState<Reservation[]>([]);
@@ -100,15 +126,32 @@ export default function ProviderSchedule() {
     setWindows([]);
     setBookings([]);
     setNotice(null);
+    setCalendars([]);
+    setCalendarId('');
+    setTeam([]);
+    setTeamNotice(null);
   };
 
   const load = useCallback(async () => {
+    const onCalendar = calendarId
+      ? { params: { query: { providerId: calendarId } } }
+      : undefined;
     const [w, r] = await Promise.all([
-      api.GET('/availability'),
-      api.GET('/reservations'),
+      api.GET('/availability', onCalendar),
+      api.GET('/reservations', onCalendar),
     ]);
     if (w.response.status === 401 || r.response.status === 401) {
       signOut();
+      return;
+    }
+    if (w.response.status === 404 || r.response.status === 404) {
+      // The owner removed us from their team meanwhile.
+      setCalendars((list) => list.filter((c) => c.provider.id !== calendarId));
+      setCalendarId('');
+      setNotice({
+        kind: 'error',
+        text: 'That calendar is no longer shared with you.',
+      });
       return;
     }
     setWindows(w.data ?? []);
@@ -117,18 +160,36 @@ export default function ProviderSchedule() {
         (x) => x.status === 'held' || x.status === 'confirmed'
       )
     );
+  }, [calendarId]);
+
+  /** Calendars shared with me and my own team; the schedule works without them. */
+  const loadTeam = useCallback(async () => {
+    const [c, t] = await Promise.all([
+      api.GET('/team/calendars'),
+      api.GET('/team'),
+    ]);
+    setCalendars(c.data ?? []);
+    setTeam(t.data ?? []);
   }, []);
 
   useEffect(() => {
     if (!session || !isProvider) return;
     api.signIn(session.token);
-    setWeekStart(mondayOf(new Date(), session.user.timezone));
+    loadTeam().catch(() => undefined);
+  }, [session, isProvider, loadTeam]);
+
+  useEffect(() => {
+    if (!session || !isProvider) return;
+    api.signIn(session.token);
+    setWeekStart(mondayOf(new Date(), zone));
     load().catch(() =>
       setNotice({
         kind: 'error',
         text: 'The booking service cannot be reached. Check your connection.',
       })
     );
+    // zone follows calendarId, which load already depends on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, isProvider, load]);
 
   const dates = useMemo(() => weekDates(weekStart), [weekStart]);
@@ -202,6 +263,7 @@ export default function ProviderSchedule() {
     }
     const res = await api
       .POST('/availability', {
+        params: { query: calendarId ? { providerId: calendarId } : {} },
         body: {
           startsAt: startsAt.toISOString(),
           endsAt: endsAt.toISOString(),
@@ -226,8 +288,12 @@ export default function ProviderSchedule() {
         kind: 'error',
         text:
           status === 409
-            ? 'Not published: it overlaps opening hours you already have.'
-            : `Not published: ${problems || 'the times were not accepted.'}`,
+            ? shared
+              ? 'Not published: it overlaps opening hours already on this calendar.'
+              : 'Not published: it overlaps opening hours you already have.'
+            : status === 403 || status === 404
+              ? 'Not published: you can no longer change this calendar.'
+              : `Not published: ${problems || 'the times were not accepted.'}`,
       });
       return;
     }
@@ -244,7 +310,10 @@ export default function ProviderSchedule() {
     const label = `${dayjs(w.startsAt).tz(zone).format('ddd D MMM')}, ${span(w.startsAt, w.endsAt, zone)}`;
     const res = await api
       .DELETE('/availability/{availabilityId}', {
-        params: { path: { availabilityId: w.id } },
+        params: {
+          path: { availabilityId: w.id },
+          query: calendarId ? { providerId: calendarId } : {},
+        },
       })
       .catch(() => null);
     if (!res || !res.response.ok) {
@@ -259,6 +328,65 @@ export default function ProviderSchedule() {
     }
     setNotice({ kind: 'ok', text: `Withdrawn ${label}.` });
     await load();
+  };
+
+  const addMember = async (event: FormEvent) => {
+    event.preventDefault();
+    setTeamNotice(null);
+    const handle = teamForm.handle.trim().toLowerCase();
+    if (!handle) {
+      setTeamNotice({ kind: 'error', text: "Enter the provider's handle." });
+      return;
+    }
+    const res = await api
+      .PUT('/team/{handle}', {
+        params: { path: { handle } },
+        body: { permission: teamForm.access },
+      })
+      .catch(() => null);
+    if (!res?.data) {
+      const status = res?.response.status;
+      setTeamNotice({
+        kind: 'error',
+        text:
+          status === 404
+            ? `No provider has the handle ${handle}.`
+            : status === 422
+              ? 'That is you: your own calendar is always yours.'
+              : status === 400
+                ? 'A handle has 3 to 32 lowercase letters, digits, - or _.'
+                : 'Not saved: the booking service cannot be reached.',
+      });
+      return;
+    }
+    const verb = res.data.permission === 'manage' ? 'manage' : 'view';
+    setTeamNotice({
+      kind: 'ok',
+      text: `${res.data.member.displayName} can now ${verb} your calendar.`,
+    });
+    setTeamForm({ handle: '', access: 'view' });
+    await loadTeam();
+  };
+
+  const removeMember = async (m: TeamMember) => {
+    setTeamNotice(null);
+    const res = await api
+      .DELETE('/team/{handle}', {
+        params: { path: { handle: m.member.handle } },
+      })
+      .catch(() => null);
+    if (!res?.response.ok && res?.response.status !== 404) {
+      setTeamNotice({
+        kind: 'error',
+        text: `${m.member.displayName} could not be removed.`,
+      });
+      return;
+    }
+    setTeamNotice({
+      kind: 'ok',
+      text: `${m.member.displayName} no longer has access to your calendar.`,
+    });
+    await loadTeam();
   };
 
   const gridHeight = (lastHour - firstHour) * HOUR_PX;
@@ -457,6 +585,37 @@ export default function ProviderSchedule() {
         </Button>
       </Stack>
 
+      {calendars.length > 0 && (
+        <TextField
+          select
+          label="Calendar"
+          value={calendarId}
+          onChange={(e) => {
+            setNotice(null);
+            setCalendarId(e.target.value);
+          }}
+          SelectProps={{ native: true }}
+          InputLabelProps={{ shrink: true }}
+          sx={{ mt: 2, minWidth: 280 }}
+        >
+          <option value="">Your calendar</option>
+          {calendars.map((c) => (
+            <option key={c.provider.id} value={c.provider.id}>
+              {c.provider.displayName} ({accessText(c.permission).toLowerCase()}
+              )
+            </option>
+          ))}
+        </TextField>
+      )}
+      {shared && (
+        <Typography sx={{ mt: 1 }} id="shared-calendar">
+          You are working on {shared.provider.displayName}'s calendar.{' '}
+          {canManage
+            ? 'You can add and withdraw opening hours.'
+            : 'You can view it but not change it.'}
+        </Typography>
+      )}
+
       <Stack
         direction="row"
         justifyContent="space-between"
@@ -522,52 +681,59 @@ export default function ProviderSchedule() {
         )}
       </Box>
 
-      <Box
-        component="form"
-        onSubmit={publish}
-        aria-labelledby="add-hours"
-        sx={{ mt: 4 }}
-      >
-        <Typography id="add-hours" component="h2" variant="h6">
-          Add opening hours
-        </Typography>
-        <Stack
-          direction="row"
-          sx={{ mt: 2, flexWrap: 'wrap', gap: 2 }}
-          alignItems="center"
+      {canManage ? (
+        <Box
+          component="form"
+          onSubmit={publish}
+          aria-labelledby="add-hours"
+          sx={{ mt: 4 }}
         >
-          <TextField
-            label="Date"
-            type="date"
-            value={form.date}
-            onChange={(e) => setForm({ ...form, date: e.target.value })}
-            InputLabelProps={{ shrink: true }}
-            inputProps={{ min: dayjs().tz(zone).format('YYYY-MM-DD') }}
-          />
-          <TextField
-            label="From"
-            type="time"
-            value={form.from}
-            onChange={(e) => setForm({ ...form, from: e.target.value })}
-            InputLabelProps={{ shrink: true }}
-            inputProps={{ step: 900 }}
-          />
-          <TextField
-            label="To"
-            type="time"
-            value={form.to}
-            onChange={(e) => setForm({ ...form, to: e.target.value })}
-            InputLabelProps={{ shrink: true }}
-            inputProps={{ step: 900 }}
-          />
-          <Button type="submit" variant="contained">
-            Publish
-          </Button>
-        </Stack>
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Clients can book each 15 minutes of it. Times in {zoneName(zone)}.
+          <Typography id="add-hours" component="h2" variant="h6">
+            Add opening hours
+          </Typography>
+          <Stack
+            direction="row"
+            sx={{ mt: 2, flexWrap: 'wrap', gap: 2 }}
+            alignItems="center"
+          >
+            <TextField
+              label="Date"
+              type="date"
+              value={form.date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ min: dayjs().tz(zone).format('YYYY-MM-DD') }}
+            />
+            <TextField
+              label="From"
+              type="time"
+              value={form.from}
+              onChange={(e) => setForm({ ...form, from: e.target.value })}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ step: 900 }}
+            />
+            <TextField
+              label="To"
+              type="time"
+              value={form.to}
+              onChange={(e) => setForm({ ...form, to: e.target.value })}
+              InputLabelProps={{ shrink: true }}
+              inputProps={{ step: 900 }}
+            />
+            <Button type="submit" variant="contained">
+              Publish
+            </Button>
+          </Stack>
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            Clients can book each 15 minutes of it. Times in {zoneName(zone)}.
+          </Typography>
+        </Box>
+      ) : (
+        <Typography sx={{ mt: 4 }}>
+          To add or withdraw opening hours here, ask{' '}
+          {shared?.provider.displayName} for “Can manage” access.
         </Typography>
-      </Box>
+      )}
 
       <Typography component="h2" variant="h6" sx={{ mt: 4 }} id="week-hours">
         Opening hours this week
@@ -584,18 +750,108 @@ export default function ProviderSchedule() {
                   primary={label}
                   secondary={`${w.slotCount} times`}
                 />
-                <Button
-                  variant="outlined"
-                  color="secondary"
-                  size="small"
-                  onClick={() => withdraw(w)}
-                >
-                  Withdraw<span className="visually-hidden"> {label}</span>
-                </Button>
+                {canManage && (
+                  <Button
+                    variant="outlined"
+                    color="secondary"
+                    size="small"
+                    onClick={() => withdraw(w)}
+                  >
+                    Withdraw<span className="visually-hidden"> {label}</span>
+                  </Button>
+                )}
               </ListItem>
             );
           })}
         </List>
+      )}
+      {!shared && (
+        <Box component="section" aria-labelledby="team-heading" sx={{ mt: 4 }}>
+          <Typography id="team-heading" component="h2" variant="h6">
+            Your team
+          </Typography>
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            Providers on your team see your opening hours and bookings. With
+            “Can manage” they can also add and withdraw opening hours.
+          </Typography>
+          {team.length === 0 ? (
+            <Typography sx={{ mt: 1 }}>No one is on your team yet.</Typography>
+          ) : (
+            <List aria-labelledby="team-heading">
+              {team.map((m) => (
+                <ListItem
+                  key={m.member.id}
+                  divider
+                  sx={{ flexWrap: 'wrap', gap: 1 }}
+                >
+                  <ListItemText
+                    primary={m.member.displayName}
+                    secondary={`${m.member.handle} · ${accessText(m.permission)}`}
+                  />
+                  <Button
+                    variant="outlined"
+                    color="secondary"
+                    size="small"
+                    onClick={() => removeMember(m)}
+                  >
+                    Remove
+                    <span className="visually-hidden">
+                      {' '}
+                      {m.member.displayName}
+                    </span>
+                  </Button>
+                </ListItem>
+              ))}
+            </List>
+          )}
+          <Box
+            component="form"
+            onSubmit={addMember}
+            aria-label="Add or change a team member"
+            sx={{ mt: 2 }}
+          >
+            <Stack
+              direction="row"
+              sx={{ flexWrap: 'wrap', gap: 2 }}
+              alignItems="flex-start"
+            >
+              <TextField
+                label="Provider handle"
+                value={teamForm.handle}
+                onChange={(e) =>
+                  setTeamForm({ ...teamForm, handle: e.target.value })
+                }
+                helperText="For example provider2"
+                inputProps={{ autoCapitalize: 'none', spellCheck: false }}
+              />
+              <TextField
+                select
+                label="Access"
+                value={teamForm.access}
+                onChange={(e) =>
+                  setTeamForm({ ...teamForm, access: e.target.value as Access })
+                }
+                SelectProps={{ native: true }}
+                InputLabelProps={{ shrink: true }}
+              >
+                <option value="view">Can view</option>
+                <option value="manage">Can manage</option>
+              </TextField>
+              <Button type="submit" variant="contained" sx={{ mt: 1 }}>
+                Save access
+              </Button>
+            </Stack>
+          </Box>
+          <Box id="team-notice" aria-live="polite" sx={{ mt: 2 }}>
+            {teamNotice && (
+              <Alert
+                severity={teamNotice.kind === 'ok' ? 'success' : 'warning'}
+              >
+                {teamNotice.text}
+              </Alert>
+            )}
+          </Box>
+        </Box>
       )}
     </>
   );

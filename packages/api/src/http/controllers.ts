@@ -3,12 +3,14 @@ import {
   ConflictException,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
   NotFoundException,
   Param,
   Post,
+  Put,
   Query,
   Res,
   UnprocessableEntityException,
@@ -40,6 +42,42 @@ export const SLOT_MINUTES = 15;
 const DAY = 86_400_000;
 
 const pgCode = (error: unknown) => (error as { code?: string })?.code;
+
+const HANDLE = { type: 'string', pattern: '^[a-z0-9_-]{3,32}$' } as const;
+
+/**
+ * The calendar a provider works on: their own, or another provider's that
+ * is shared with them (team_members). A calendar not shared with them
+ * answers 404, as if it did not exist; a shared one they may only view
+ * answers 403 to changes.
+ */
+async function calendarOf(
+  pool: Pool,
+  user: User,
+  providerParam: unknown,
+  need: 'view' | 'manage'
+): Promise<string> {
+  requireRole(user, 'provider');
+  if (providerParam === undefined) return user.id;
+  const providerId = parseParam('providerId', providerParam, UUID);
+  if (providerId === user.id) return user.id;
+  const { rows } = await pool.query<{ permission: 'view' | 'manage' }>(
+    'SELECT permission FROM team_members WHERE provider_id = $1 AND member_id = $2',
+    [providerId, user.id]
+  );
+  const permission = rows[0]?.permission;
+  if (!permission) throw new NotFoundException('No such calendar');
+  if (need === 'manage' && permission !== 'manage') {
+    throw new ForbiddenException(
+      'You can view this calendar but not change it'
+    );
+  }
+  return providerId;
+}
+
+/** A users row as the User schema, for json_build_object columns. */
+const userJson = (alias: string) =>
+  `json_build_object('id', ${alias}.id, 'handle', ${alias}.handle, 'displayName', ${alias}.display_name, 'role', ${alias}.role, 'timezone', ${alias}.timezone)`;
 
 @Controller()
 export class MetaController {
@@ -171,11 +209,20 @@ export class ReservationsController {
   }
 
   @Get()
-  async list(@CurrentUser() user: User) {
-    const owner = user.role === 'client' ? 'r.client_id' : 's.provider_id';
+  async list(
+    @CurrentUser() user: User,
+    @Query('providerId') providerParam: unknown
+  ) {
+    const [owner, ownerId] =
+      user.role === 'client' && providerParam === undefined
+        ? ['r.client_id', user.id]
+        : [
+            's.provider_id',
+            await calendarOf(this.pool, user, providerParam, 'view'),
+          ];
     const { rows } = await this.pool.query(
       `${RESERVATION_VIEW} WHERE ${owner} = $2 ORDER BY s.starts_at DESC`,
-      [this.clock.now(), user.id]
+      [this.clock.now(), ownerId]
     );
     return rows;
   }
@@ -346,18 +393,30 @@ export class AvailabilityController {
   ) {}
 
   @Get()
-  async list(@CurrentUser() user: User) {
-    requireRole(user, 'provider');
+  async list(
+    @CurrentUser() user: User,
+    @Query('providerId') providerParam: unknown
+  ) {
+    const providerId = await calendarOf(this.pool, user, providerParam, 'view');
     const { rows } = await this.pool.query(
       `${AVAILABILITY_VIEW} WHERE a.provider_id = $1 ORDER BY a.starts_at`,
-      [user.id]
+      [providerId]
     );
     return rows;
   }
 
   @Post()
-  async publish(@CurrentUser() user: User, @Body() body: unknown) {
-    requireRole(user, 'provider');
+  async publish(
+    @CurrentUser() user: User,
+    @Body() body: unknown,
+    @Query('providerId') providerParam: unknown
+  ) {
+    const providerId = await calendarOf(
+      this.pool,
+      user,
+      providerParam,
+      'manage'
+    );
     const input = parseBody<{
       startsAt: string;
       endsAt: string;
@@ -386,13 +445,13 @@ export class AvailabilityController {
       await db.query('BEGIN');
       const { rows } = await db.query<{ id: string }>(
         `INSERT INTO availability (provider_id, starts_at, ends_at, timezone) VALUES ($1, $2, $3, $4) RETURNING id`,
-        [user.id, startsAt, endsAt, input.timezone]
+        [providerId, startsAt, endsAt, input.timezone]
       );
       await db.query(
         `INSERT INTO slots (availability_id, provider_id, starts_at, ends_at)
          SELECT $1, $2, g, g + make_interval(mins => $5)
          FROM generate_series($3::timestamptz, $4::timestamptz - make_interval(mins => $5), make_interval(mins => $5)) AS g`,
-        [rows[0].id, user.id, startsAt, endsAt, SLOT_MINUTES]
+        [rows[0].id, providerId, startsAt, endsAt, SLOT_MINUTES]
       );
       await db.query('COMMIT');
       return (
@@ -414,14 +473,20 @@ export class AvailabilityController {
   @HttpCode(204)
   async withdraw(
     @CurrentUser() user: User,
-    @Param('availabilityId') idParam: string
+    @Param('availabilityId') idParam: string,
+    @Query('providerId') providerParam: unknown
   ) {
-    requireRole(user, 'provider');
+    const providerId = await calendarOf(
+      this.pool,
+      user,
+      providerParam,
+      'manage'
+    );
     const availabilityId = parseParam('availabilityId', idParam, UUID);
     try {
       const { rowCount } = await this.pool.query(
         'DELETE FROM availability WHERE id = $1 AND provider_id = $2',
-        [availabilityId, user.id]
+        [availabilityId, providerId]
       );
       if (rowCount === 0) throw new NotFoundException('No such window');
     } catch (error) {
@@ -429,5 +494,86 @@ export class AvailabilityController {
         throw new ConflictException('Someone has reserved one of its slots');
       throw error;
     }
+  }
+}
+
+const TEAM_VIEW = `
+  SELECT ${userJson('u')} AS member, t.permission
+  FROM team_members t JOIN users u ON u.id = t.member_id`;
+
+@Controller('team')
+@UseGuards(AuthGuard)
+export class TeamController {
+  constructor(@Inject(POOL) private readonly pool: Pool) {}
+
+  @Get()
+  async list(@CurrentUser() user: User) {
+    requireRole(user, 'provider');
+    const { rows } = await this.pool.query(
+      `${TEAM_VIEW} WHERE t.provider_id = $1 ORDER BY u.display_name`,
+      [user.id]
+    );
+    return rows;
+  }
+
+  @Get('calendars')
+  async calendars(@CurrentUser() user: User) {
+    requireRole(user, 'provider');
+    const { rows } = await this.pool.query(
+      `SELECT ${userJson('u')} AS provider, t.permission
+         FROM team_members t JOIN users u ON u.id = t.provider_id
+        WHERE t.member_id = $1 ORDER BY u.display_name`,
+      [user.id]
+    );
+    return rows;
+  }
+
+  @Put(':handle')
+  async set(
+    @CurrentUser() user: User,
+    @Param('handle') handleParam: string,
+    @Body() body: unknown
+  ) {
+    requireRole(user, 'provider');
+    const handle = parseParam('handle', handleParam, HANDLE);
+    const { permission } = parseBody<{ permission: 'view' | 'manage' }>(
+      'TeamGrant',
+      body
+    );
+    const member = await this.pool.query<{ id: string }>(
+      `SELECT id FROM users WHERE handle = $1 AND role = 'provider'`,
+      [handle]
+    );
+    const memberId = member.rows[0]?.id;
+    if (!memberId) throw new NotFoundException('No provider with that handle');
+    if (memberId === user.id) {
+      throw new UnprocessableEntityException('This is your own calendar');
+    }
+    await this.pool.query(
+      `INSERT INTO team_members (provider_id, member_id, permission) VALUES ($1, $2, $3)
+       ON CONFLICT (provider_id, member_id) DO UPDATE SET permission = EXCLUDED.permission`,
+      [user.id, memberId, permission]
+    );
+    const { rows } = await this.pool.query(
+      `${TEAM_VIEW} WHERE t.provider_id = $1 AND t.member_id = $2`,
+      [user.id, memberId]
+    );
+    return rows[0];
+  }
+
+  @Delete(':handle')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() user: User,
+    @Param('handle') handleParam: string
+  ) {
+    requireRole(user, 'provider');
+    const handle = parseParam('handle', handleParam, HANDLE);
+    const { rowCount } = await this.pool.query(
+      `DELETE FROM team_members t USING users u
+        WHERE u.id = t.member_id AND t.provider_id = $1 AND u.handle = $2`,
+      [user.id, handle]
+    );
+    if (rowCount === 0) throw new NotFoundException('Not on your team');
   }
 }

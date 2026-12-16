@@ -91,7 +91,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description A client sees their own reservations; a provider sees those on their slots. */
+        /** @description A client sees their own reservations; a provider sees those on their slots, or on a calendar shared with them. */
         get: operations["listReservations"];
         put?: never;
         /** @description Holds a slot for 30 minutes. Clients only. */
@@ -178,6 +178,57 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["withdrawAvailability"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Providers who may work on your calendar. Providers only. */
+        get: operations["listTeam"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/team/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Calendars other providers share with you. */
+        get: operations["listSharedCalendars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/team/{handle}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Adds a provider to your team, or changes their permission. */
+        put: operations["setTeamMember"];
+        post?: never;
+        delete: operations["removeTeamMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -274,6 +325,29 @@ export interface components {
             endsAt: string;
             timezone: string;
             slotCount: number;
+        };
+        TeamGrant: {
+            /**
+             * @description view: see opening hours and bookings. manage: also publish and withdraw opening hours.
+             * @enum {string}
+             */
+            permission: "view" | "manage";
+        };
+        TeamMember: {
+            member: components["schemas"]["User"];
+            /**
+             * @description view: see opening hours and bookings. manage: also publish and withdraw opening hours.
+             * @enum {string}
+             */
+            permission: "view" | "manage";
+        };
+        SharedCalendar: {
+            provider: components["schemas"]["User"];
+            /**
+             * @description view: see opening hours and bookings. manage: also publish and withdraw opening hours.
+             * @enum {string}
+             */
+            permission: "view" | "manage";
         };
     };
     responses: never;
@@ -463,7 +537,10 @@ export interface operations {
     };
     listReservations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A provider whose calendar is shared with you (GET /team/calendars). Default: your own. */
+                providerId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -479,8 +556,35 @@ export interface operations {
                     "application/json": components["schemas"]["Reservation"][];
                 };
             };
+            /** @description Invalid providerId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Missing or invalid token. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A client asked for a calendar. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That calendar is not shared with you. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -751,14 +855,17 @@ export interface operations {
     };
     listAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A provider whose calendar is shared with you (GET /team/calendars). Default: your own. */
+                providerId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Your windows, in time order. Providers only. */
+            /** @description The calendar's windows, in time order. Providers only. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -767,49 +874,7 @@ export interface operations {
                     "application/json": components["schemas"]["Availability"][];
                 };
             };
-            /** @description Missing or invalid token. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not a provider. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    publishAvailability: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewAvailability"];
-            };
-        };
-        responses: {
-            /** @description Published. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Availability"];
-                };
-            };
-            /** @description Invalid body, zone or times. */
+            /** @description Invalid providerId. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -836,7 +901,79 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Overlaps one of your windows. */
+            /** @description That calendar is not shared with you. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    publishAvailability: {
+        parameters: {
+            query?: {
+                /** @description A provider whose calendar is shared with you (GET /team/calendars). Default: your own. */
+                providerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewAvailability"];
+            };
+        };
+        responses: {
+            /** @description Published. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            /** @description Invalid body, zone, times or providerId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a provider, or view-only access to the calendar. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That calendar is not shared with you. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Overlaps one of the calendar windows. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -849,10 +986,13 @@ export interface operations {
     };
     withdrawAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A provider whose calendar is shared with you (GET /team/calendars). Default: your own. */
+                providerId?: string;
+            };
             header?: never;
             path: {
-                /** @description One of your windows. */
+                /** @description A window on the calendar. */
                 availabilityId: string;
             };
             cookie?: never;
@@ -865,6 +1005,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Invalid id or providerId. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a provider, or view-only access to the calendar. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a window on the calendar, or not shared with you. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone has reserved one of its slots. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTeam: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description By name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"][];
+                };
             };
             /** @description Missing or invalid token. */
             401: {
@@ -884,7 +1089,99 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Not one of your windows. */
+        };
+    };
+    listSharedCalendars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description By name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedCalendar"][];
+                };
+            };
+            /** @description Missing or invalid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a provider. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The member's handle, e.g. provider2. */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamGrant"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            /** @description Invalid handle or body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a provider. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No provider with that handle. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -893,8 +1190,65 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Someone has reserved one of its slots. */
-            409: {
+            /** @description That is you. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeTeamMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The member's handle, e.g. provider2. */
+                handle: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed; their access ends at once. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid handle. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing or invalid token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not a provider. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not on your team. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -11,6 +11,8 @@ The backend for the reservation app: the PostgreSQL schema, reversible migration
 | `slots`        | Fixed-length pieces of a window. Each slot must lie inside its window (trigger) and slots of one provider cannot overlap.                                                                                                                                                                                                              |
 | `reservations` | A client's claim on a slot: `held` (it then needs `hold_expires_at`), `confirmed`, `cancelled` or `expired`. A partial unique index allows only one `held` or `confirmed` reservation per slot, so the database settles simultaneous claims. `(client_id, idempotency_key)` is unique, so a retried request can find its first result. |
 
+| `team_members` | A provider's team: another provider with `view` (see opening hours and bookings) or `manage` (also publish and withdraw opening hours) on the owner's calendar. One row per pair; never oneself; providers only (composite foreign keys). |
+
 Roles are enforced by the database. A composite foreign key on `(id, role)` means only providers publish availability and only clients reserve.
 
 ## Commands
@@ -80,15 +82,17 @@ DATABASE_URL=postgres://postgres@127.0.0.1:5107/reservation DEMO_LOGIN=true \
 
 The contract lives in `src/http/openapi.ts`. Request bodies, path and query values are validated against it (400 lists what is wrong); the tests check every response's status and body against it.
 
-| Operation                                             | Who                      | Notes                                                                                           |
-| ----------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `POST /auth/demo-login`                               | anyone (demo only)       | `{handle}` → `{token, expiresAt, user}`; send `Authorization: Bearer <token>` after that.       |
-| `GET /me`, `GET /providers`                           | signed in                |                                                                                                 |
-| `GET /providers/{id}/slots?from&to`                   | signed in                | `free`, `taken` or `past`; who holds a slot is not shown. At most 31 days.                      |
-| `GET /reservations`                                   | signed in                | Clients see their own; providers see those on their slots.                                      |
-| `POST /reservations`                                  | clients                  | `{slotId, idempotencyKey}` → 201 held for 30 minutes; same key again → 200 same one; 409 taken. |
-| `POST /reservations/{id}/confirm`, `cancel`           | the reservation's client | Others get 404. Repeats are safe. 409 when the hold ran out or the slot started.                |
-| `GET/POST /availability`, `DELETE /availability/{id}` | providers                | Own windows only; 15-minute boundaries, future, ≤16 h; 409 on overlap or when reserved.         |
+| Operation                                             | Who                      | Notes                                                                                                                                                                          |
+| ----------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /auth/demo-login`                               | anyone (demo only)       | `{handle}` → `{token, expiresAt, user}`; send `Authorization: Bearer <token>` after that.                                                                                      |
+| `GET /me`, `GET /providers`                           | signed in                |                                                                                                                                                                                |
+| `GET /providers/{id}/slots?from&to`                   | signed in                | `free`, `taken` or `past`; who holds a slot is not shown. At most 31 days.                                                                                                     |
+| `GET /reservations`                                   | signed in                | Clients see their own; providers see those on their slots, or with `?providerId` on a calendar shared with them.                                                               |
+| `POST /reservations`                                  | clients                  | `{slotId, idempotencyKey}` → 201 held for 30 minutes; same key again → 200 same one; 409 taken.                                                                                |
+| `POST /reservations/{id}/confirm`, `cancel`           | the reservation's client | Others get 404. Repeats are safe. 409 when the hold ran out or the slot started.                                                                                               |
+| `GET/POST /availability`, `DELETE /availability/{id}` | providers                | Own windows, or with `?providerId` a shared calendar (`manage` to change it, else 403; not shared: 404); 15-minute boundaries, future, ≤16 h; 409 on overlap or when reserved. |
+| `GET /team`, `PUT/DELETE /team/{handle}`              | providers                | Your team. `PUT {permission}` (`view` or `manage`) adds or changes a member; 404 unknown provider, 422 yourself. Removing ends access at once.                                 |
+| `GET /team/calendars`                                 | providers                | Calendars other providers share with you, with your permission.                                                                                                                |
 
 ### Typed client
 

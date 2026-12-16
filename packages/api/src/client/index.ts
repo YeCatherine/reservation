@@ -16,6 +16,8 @@ export type Reservation = Schemas['Reservation'];
 export type Slot = Schemas['Slot'];
 export type User = Schemas['User'];
 export type Availability = Schemas['Availability'];
+export type TeamMember = Schemas['TeamMember'];
+export type SharedCalendar = Schemas['SharedCalendar'];
 export type ApiError = Schemas['Error'];
 
 export function createReservationClient(

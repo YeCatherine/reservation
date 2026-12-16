@@ -172,7 +172,14 @@ zone: opening hours as shaded blocks and visits (booked or held) on top.
 Clients move a confirmed booking from `/book` ("Move", pick a time, "Move
 booking to …"; all by keyboard) through `POST /reservations/{id}/reschedule`:
 same provider, before either time starts; a time taken meanwhile leaves the
-booking where it was. Not done yet (R16): team permissions.
+booking where it was.
+
+- **Team:** under "Your team" a provider adds another provider by handle
+  with "Can view" (sees opening hours and bookings) or "Can manage" (also
+  adds and withdraws opening hours), changes it, or removes them. A member
+  picks the shared calendar under "Calendar"; it shows in the owner's time
+  zone, and view-only members get no editing controls. The API enforces the
+  permission (`?providerId=` on `/availability` and `/reservations`).
 
 ## Installed app and offline use
 

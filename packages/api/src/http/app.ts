@@ -24,6 +24,7 @@ import {
   MetaController,
   ProvidersController,
   ReservationsController,
+  TeamController,
 } from './controllers';
 
 export interface ApiDeps {
@@ -50,6 +51,7 @@ class ApiModule {
         ProvidersController,
         ReservationsController,
         AvailabilityController,
+        TeamController,
       ],
       providers: [
         { provide: POOL, useValue: pool },

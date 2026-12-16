@@ -104,7 +104,13 @@ const reservations = [
 ] as const;
 
 /** Data tables in dependency order (schema_migrations is never touched). */
-export const DATA_TABLES = ['reservations', 'slots', 'availability', 'users'];
+export const DATA_TABLES = [
+  'team_members',
+  'reservations',
+  'slots',
+  'availability',
+  'users',
+];
 
 /** Replaces all data with the fixtures, in one transaction. */
 export async function resetFixtures(db: Client): Promise<void> {
