@@ -63,8 +63,8 @@ describe('token outputs agree', () => {
     'native equals JSON for $brand/$mode',
     async ({ brand, mode }) => {
       const native = await out.importNative();
-      const theme = native.getTheme(brand, mode);
-      expect(theme).toBe(native.tokens[brand][mode]);
+      // The web platform reads the same values as CSS and JSON.
+      const theme = native.getTheme(brand, mode, 'web');
       for (const [path, value] of Object.entries(tokens.themes[brand][mode])) {
         expect(getPath(theme, path), `${brand}/${mode} ${path}`).toStrictEqual(
           value
@@ -86,8 +86,12 @@ describe('token outputs agree', () => {
   it('native getTheme falls back to the brand default mode', async () => {
     const native = await out.importNative();
     expect(native.defaultMode).toEqual(defaultMode);
-    expect(native.getTheme('pokedex')).toBe(native.tokens.pokedex.dark);
-    expect(native.getTheme('bookverse')).toBe(native.tokens.bookverse.light);
+    expect(native.getTheme('pokedex')).toEqual(
+      native.getTheme('pokedex', 'dark')
+    );
+    expect(native.getTheme('bookverse')).toEqual(
+      native.getTheme('bookverse', 'light')
+    );
     expect(() => native.getTheme('unknown', 'light')).toThrow(
       /Unknown Forma theme/
     );
@@ -99,12 +103,16 @@ describe('token outputs agree', () => {
       usage,
       [
         "import { getTheme, tokens, type FormaNativeTheme } from './tokens';",
-        "const t: FormaNativeTheme = getTheme('pokedex', 'dark');",
+        "const t: FormaNativeTheme = getTheme('pokedex', 'dark', 'android');",
         'const n: number = t.space[4] + t.target.android + t.motion.duration;',
+        'const m: number = t.component.button.minTarget;',
+        'const raw: number = tokens.pokedex.dark.component.button.minTarget.ios;',
+        '// @ts-expect-error unknown platform is rejected',
+        "getTheme('pokedex', 'dark', 'windows');",
         'const c: string = tokens.bookverse.light.color.accent;',
         '// @ts-expect-error unknown brand is rejected',
         "getTheme('other');",
-        'export { n, c };',
+        'export { n, c, m, raw };',
       ].join('\n')
     );
     const program = ts.createProgram([usage], {
@@ -201,5 +209,75 @@ describe('CSS scoping', () => {
     expect(decls.get('--forma-motion-duration')).toBe('180ms');
     expect(decls.get('--forma-font-weight-semibold')).toBe('600');
     expect(decls.get('--forma-font-line-height-normal')).toBe('1.5');
+  });
+});
+
+describe('native minimum targets per platform (contract: iOS 44, Android 48, web 44)', () => {
+  /** Paths whose source references the web target, e.g. button.minTarget. */
+  const targetPaths = Object.entries(tokens.themes.reservation.light)
+    .filter(
+      ([path]) => path.startsWith('component.') && path.endsWith('.minTarget')
+    )
+    .map(([path]) => path);
+
+  it('finds every component minimum target', () => {
+    expect(targetPaths).toEqual(
+      expect.arrayContaining([
+        'component.button.minTarget',
+        'component.iconButton.minTarget',
+        'component.input.minTarget',
+        'component.select.minTarget',
+        'component.checkbox.minTarget',
+        'component.chip.minTarget',
+      ])
+    );
+  });
+
+  it.each([
+    ['ios', 44],
+    ['android', 48],
+    ['web', 44],
+  ] as const)(
+    'getTheme(..., %s) gives %d for every minTarget',
+    async (platform, size) => {
+      const native = await out.importNative();
+      for (const { brand, mode } of themes) {
+        const theme = native.getTheme(brand, mode, platform);
+        for (const path of targetPaths) {
+          expect(getPath(theme, path), `${brand}/${mode} ${path}`).toBe(size);
+        }
+      }
+    }
+  );
+
+  it('without a platform, uses the strictest target so nothing is undersized', async () => {
+    const native = await out.importNative();
+    const theme = native.getTheme('reservation', 'light');
+    for (const path of targetPaths) expect(getPath(theme, path), path).toBe(48);
+  });
+
+  it('raw tokens keep all three platform values', async () => {
+    const native = await out.importNative();
+    for (const path of targetPaths) {
+      expect(getPath(native.tokens.bookverse.dark, path), path).toEqual({
+        web: 44,
+        ios: 44,
+        android: 48,
+      });
+    }
+  });
+
+  it('rejects an unknown platform', async () => {
+    const native = await out.importNative();
+    expect(() => native.getTheme('pokedex', 'dark', 'windows')).toThrow(
+      /Unknown platform/
+    );
+  });
+
+  it('does not touch other numbers', async () => {
+    const native = await out.importNative();
+    const android = native.getTheme('pokedex', 'dark', 'android');
+    expect(android.component.button.height.md).toBe(44);
+    expect(android.target).toEqual({ web: 44, ios: 44, android: 48 });
   });
 });
