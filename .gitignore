@@ -31,3 +31,4 @@ test-results/*
 # Storybook build and local visual baselines (platform-specific, not committed)
 storybook-static
 tests-storybook/__screenshots__
+test-results-matrix/

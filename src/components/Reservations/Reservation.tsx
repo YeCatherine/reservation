@@ -1,5 +1,5 @@
 import React from 'react';
-import { Reservation } from '../../types';
+import { Reservation, Slot } from '../../types';
 import {
   Card,
   CardContent,
@@ -35,10 +35,14 @@ const Reservations: React.FC = () => {
         .map((slot) => `${slot.start} - ${slot.end}`)
         .join(', ');
     } else if (reservation.slot) {
+      // `slot` is typed as a list but holds the one booked slot.
+      const slot = reservation.slot as unknown as Slot;
       const provider = reservation.providerId
         ? `| Provider: ${reservation.providerId}`
         : '';
-      return `Reserved time: ${reservation.slot.start} - ${reservation.slot.end} | Status: ${reservation.status} ${provider}`;
+      // The times are as shown when booking, in the zone chosen then.
+      const zone = slot.offset ? ` (${slot.offset})` : '';
+      return `Reserved time: ${slot.start} - ${slot.end}${zone} | Status: ${reservation.status} ${provider}`;
     }
     return '';
   };
@@ -49,7 +53,10 @@ const Reservations: React.FC = () => {
 
   return (
     <Card>
-      <CardHeader title="All Submitted Schedules" subheader="TimeZone (UTC)" />
+      <CardHeader
+        title="All Submitted Schedules"
+        subheader="Times as booked, with their UTC offset"
+      />
       <CardContent
         sx={{
           pr: 1,
@@ -67,6 +74,10 @@ const Reservations: React.FC = () => {
                 borderBottom: '1px solid #ccc',
                 padding: 1,
                 backgroundColor: 'primary',
+                // On phones the actions move under the details instead of
+                // squeezing them into a narrow column.
+                flexWrap: 'wrap',
+                columnGap: 2,
               }}
             >
               <ListItemText

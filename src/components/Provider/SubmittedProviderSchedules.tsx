@@ -71,7 +71,10 @@ const SubmittedSchedules = React.memo(() => {
 
   return (
     <Card>
-      <CardHeader title="Working Schedule" subheader="TimeZone (PST)" />
+      <CardHeader
+        title="Working Schedule"
+        subheader="Each window in its own time zone"
+      />
       <CardContent sx={styles.cardContent}>
         <Divider />
         <List>

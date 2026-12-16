@@ -75,6 +75,15 @@ test.describe('axe, WCAG 2.2 A and AA', () => {
     await expectNoViolations(page, 'client dark');
   });
 
+  test('dark theme: provider', async ({ page }) => {
+    await loginAs(page, 'provider');
+    const toggle = page.getByRole('button', { name: 'Dark theme' }).first();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Working Schedule')).toBeVisible();
+    await expectNoViolations(page, 'provider dark');
+  });
+
   test('not found page', async ({ page }) => {
     await page.goto('/no-such-page');
     await expectNoViolations(page, '404');

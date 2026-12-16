@@ -122,6 +122,10 @@ If given more time, the following features and improvements would be added:
 11. **Multi-browser and Device Support**
 12. **PWA Features:** Offline mode, push notifications, and mobile-friendly features.
 
+## Browser matrix
+
+`npm run test:matrix` runs the main journeys (client holds, assigns and confirms a slot; provider schedule; login and its error) in Chromium, WebKit and Firefox at 360, 390, 768 and 1440 px, in the light and dark themes. Each step fails on sideways scrolling or a control cut off at the edge. `MATRIX_SHOTS=<folder>` saves a screenshot of every step. Install the browsers once with `npx playwright install chromium webkit firefox`.
+
 ## Continuous integration
 
 `bash scripts/ci.sh` runs every check from a fresh install, the same way locally and in `.github/workflows/ci.yml`:

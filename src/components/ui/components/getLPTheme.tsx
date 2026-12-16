@@ -158,7 +158,19 @@ const getDesignTokens = (mode: PaletteMode) => ({
     },
   },
   typography: {
-    fontFamily: ['"Inter", "sans-serif"'].join(','),
+    // "sans-serif" in quotes named a font that does not exist, so browsers
+    // without Inter fell back to Times.
+    fontFamily: [
+      '"Inter Variable"',
+      'Inter',
+      'system-ui',
+      '-apple-system',
+      '"Segoe UI"',
+      'Roboto',
+      'Helvetica',
+      'Arial',
+      'sans-serif',
+    ].join(','),
     h1: {
       fontSize: 60,
       fontWeight: 600,

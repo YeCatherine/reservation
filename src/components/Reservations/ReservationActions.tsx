@@ -88,7 +88,7 @@ export function ReservationActions({ reservation }: ReservationActionsProps) {
   };
 
   return (
-    <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 2 }}>
       <ConfirmationButton
         reservation={reservation}
         openModal={openModal}
