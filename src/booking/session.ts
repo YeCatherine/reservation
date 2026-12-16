@@ -10,13 +10,14 @@ export const api = createReservationClient(RESERVATION_API_URL);
 export type Session = { token: string; expiresAt: string; user: User };
 
 /**
- * The session lives in sessionStorage: it ends with the tab, and signing
- * out removes it (and the cached private data, see clearPrivateData).
+ * The session lives in localStorage so the installed app reopens signed in
+ * (offline too) until sign-out or expiry (12 h). Sign-out removes it with
+ * the saved schedule (see clearPrivateData in ./offline).
  */
 export const SESSION_KEY = 'reservation.session.v1';
 
 export function loadSession(
-  storage: Pick<Storage, 'getItem' | 'removeItem'> = sessionStorage,
+  storage: Pick<Storage, 'getItem' | 'removeItem'> = localStorage,
   now = new Date()
 ): Session | null {
   const raw = storage.getItem(SESSION_KEY);
@@ -40,13 +41,13 @@ export function loadSession(
 
 export function saveSession(
   session: Session,
-  storage: Pick<Storage, 'setItem'> = sessionStorage
+  storage: Pick<Storage, 'setItem'> = localStorage
 ) {
   storage.setItem(SESSION_KEY, JSON.stringify(session));
 }
 
 export function clearSession(
-  storage: Pick<Storage, 'removeItem'> = sessionStorage
+  storage: Pick<Storage, 'removeItem'> = localStorage
 ) {
   storage.removeItem(SESSION_KEY);
 }

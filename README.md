@@ -147,12 +147,31 @@ profile time zone, with the zone named above the dates.
   screen says so and offers the nearest free times that day, else that week.
 - Each booking attempt sends one idempotency key, so retrying after a lost
   answer books once.
-- The session is kept in `sessionStorage` and removed on sign-out.
+- The session is kept in `localStorage` until sign-out or expiry (see below).
 
 Run it locally: `bash scripts/smoke.sh` checks the whole stack once; for the browser
 tests, `npm run test:api-e2e` (throwaway PostgreSQL on 5109, API on 5103,
 production build without the mock on 5102). The API URL is set at build time
 with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
+
+## Installed app and offline use
+
+Production builds register a service worker (`public/sw.js`) and a web app
+manifest, so browsers offer to install the app (start page `/book`).
+
+- **Offline:** the app opens from its kept shell. `/book` shows the client's
+  schedule as last loaded on this device (bookings and the days that were
+  opened), with the time it was saved. Booking, confirming and cancelling
+  are disabled until the connection returns; then fresh data loads.
+- **Private data:** the service worker keeps only the app's own files, never
+  API answers. The saved schedule (`localStorage`, `reservation.private.*`)
+  and the session (`reservation.session.v1`, 12 h) are removed on sign-out,
+  with any `reservation-private*` Cache Storage.
+- **Updates:** built files are content-hashed; the page itself is fetched
+  fresh whenever online.
+
+Tested in `tests-api/offline.spec.ts` (Chromium, a profile on disk closed and
+reopened offline). Installation in Safari and Firefox is not tested.
 
 ## Browser matrix
 

@@ -23,6 +23,7 @@ import {
   type Session,
 } from './session';
 import { suggestAlternatives, upcoming } from './alternatives';
+import { clearPrivateData, recall, remember } from './offline';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -98,6 +99,22 @@ function SignIn({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
   );
 }
 
+/** Whether the browser says it is online; follows the online/offline events. */
+function useOnline() {
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  return online;
+}
+
 /**
  * Client booking against the Reservation API: pick a provider, a day and
  * a free time, then confirm. The database settles races; a time someone
@@ -116,6 +133,12 @@ export default function BookVisit() {
   const attempt = useRef<{ slotId: string; key: string } | null>(null);
   // A suggested time on another day: selected once that day's times load.
   const pending = useRef<string | null>(null);
+  const online = useOnline();
+  // When the schedule on screen is the copy saved on this device.
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const wasOnline = useRef(online);
+  const userId = session?.user.id;
 
   const zone = session?.user.timezone ?? dayjs.tz.guess();
   const days = useMemo(() => {
@@ -130,38 +153,77 @@ export default function BookVisit() {
 
   const signOut = () => {
     clearSession();
+    void clearPrivateData();
     api.signOut();
     setSession(null);
     setBookings([]);
     setNotice(null);
+    setSavedAt(null);
   };
 
+  // Back online: drop the saved copy from view and load fresh data.
+  useEffect(() => {
+    if (online && !wasOnline.current) {
+      setSavedAt(null);
+      setRefresh((n) => n + 1);
+    }
+    wasOnline.current = online;
+  }, [online]);
+
+  /** Online: load and keep a copy on this device. Offline: that copy. */
+  const withCopy = useCallback(
+    async <T,>(key: string, load: () => Promise<T | undefined>) => {
+      try {
+        const value = await load();
+        if (value !== undefined && userId) {
+          remember(localStorage, userId, key, value);
+        }
+        return value;
+      } catch (error) {
+        const saved = userId ? recall<T>(localStorage, userId, key) : null;
+        if (!saved) throw error;
+        setSavedAt(saved.savedAt);
+        return saved.value;
+      }
+    },
+    [userId]
+  );
+
   const loadBookings = useCallback(async () => {
-    const { data, response } = await api.GET('/reservations');
-    if (response.status === 401) signOut();
+    const data = await withCopy('bookings', async () => {
+      const { data: list, response } = await api.GET('/reservations');
+      if (response.status === 401) {
+        signOut();
+        return undefined;
+      }
+      return list;
+    });
     if (data) setBookings(upcoming(data, new Date()));
-  }, []);
+  }, [withCopy]);
 
   const loadSlots = useCallback(
     async (from = days[dayIndex], to = days[dayIndex].add(1, 'day')) => {
       if (!providerId) return [];
-      const { data } = await api.GET('/providers/{providerId}/slots', {
-        params: {
-          path: { providerId },
-          query: { from: from.toISOString(), to: to.toISOString() },
-        },
+      const range = `${from.toISOString()}.${to.toISOString()}`;
+      const data = await withCopy(`slots.${providerId}.${range}`, async () => {
+        const { data: list } = await api.GET('/providers/{providerId}/slots', {
+          params: {
+            path: { providerId },
+            query: { from: from.toISOString(), to: to.toISOString() },
+          },
+        });
+        return list;
       });
       return data ?? [];
     },
-    [providerId, days, dayIndex]
+    [providerId, days, dayIndex, withCopy]
   );
 
   useEffect(() => {
     if (!session) return;
     api.signIn(session.token);
-    api
-      .GET('/providers')
-      .then(({ data }) => {
+    withCopy('providers', async () => (await api.GET('/providers')).data)
+      .then((data) => {
         if (!data) return;
         setProviders(data);
         setProviderId((current) => current ?? data[0]?.id ?? null);
@@ -173,7 +235,7 @@ export default function BookVisit() {
         })
       );
     void loadBookings().catch(() => undefined);
-  }, [session, loadBookings]);
+  }, [session, loadBookings, withCopy, refresh]);
 
   useEffect(() => {
     if (!session || !providerId) return;
@@ -194,7 +256,7 @@ export default function BookVisit() {
     return () => {
       current = false;
     };
-  }, [session, providerId, dayIndex, loadSlots]);
+  }, [session, providerId, dayIndex, loadSlots, refresh]);
 
   if (!session) {
     return (
@@ -234,6 +296,13 @@ export default function BookVisit() {
 
   const confirmBooking = async () => {
     if (!selected) return;
+    if (!navigator.onLine) {
+      setNotice({
+        kind: 'error',
+        text: 'You are offline: nothing was booked.',
+      });
+      return;
+    }
     setBusy(true);
     setNotice(null);
     if (attempt.current?.slotId !== selected.id) {
@@ -340,6 +409,15 @@ export default function BookVisit() {
           Sign out
         </Button>
       </Stack>
+      {!online && (
+        <Alert severity="info" role="status" sx={{ mt: 2 }}>
+          You are offline.{' '}
+          {savedAt
+            ? `Showing your schedule as saved on ${day(savedAt, zone)} at ${time(savedAt, zone)}.`
+            : 'Nothing is saved on this device yet.'}{' '}
+          Booking, confirming and cancelling need a connection.
+        </Alert>
+      )}
 
       <Typography
         component="h2"
@@ -406,7 +484,9 @@ export default function BookVisit() {
         <Typography sx={{ mt: 1 }}>Loading times…</Typography>
       ) : slots.length === 0 ? (
         <Typography sx={{ mt: 1 }}>
-          No times on this day. Try another date.
+          {online
+            ? 'No times on this day. Try another date.'
+            : 'Times for this day are not saved on this device.'}
         </Typography>
       ) : (
         <ToggleButtonGroup
@@ -443,9 +523,18 @@ export default function BookVisit() {
         variant="contained"
         size="large"
         fullWidth
-        disabled={!selected || busy}
+        disabled={!selected || busy || !online}
         onClick={confirmBooking}
-        sx={{ mt: 3 }}
+        sx={{
+          mt: 3,
+          // The theme's gradient stays on when disabled; make it read as off.
+          '&.Mui-disabled': {
+            background: 'none',
+            bgcolor: 'action.disabledBackground',
+            color: 'text.secondary',
+            boxShadow: 'none',
+          },
+        }}
       >
         {selected
           ? `Confirm booking at ${time(selected.startsAt, zone)}`
@@ -521,6 +610,7 @@ export default function BookVisit() {
                 <Button
                   variant="contained"
                   size="small"
+                  disabled={!online}
                   onClick={() => act(r, 'confirm')}
                 >
                   Confirm
@@ -534,6 +624,7 @@ export default function BookVisit() {
                 variant="outlined"
                 color="secondary"
                 size="small"
+                disabled={!online}
                 onClick={() => act(r, 'cancel')}
               >
                 Cancel

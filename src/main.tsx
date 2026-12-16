@@ -5,6 +5,9 @@ import '@fontsource-variable/inter';
 import './index.css';
 
 import { mockApiEnabled } from './mock/enabled.ts';
+import { registerServiceWorker } from './pwa/register.ts';
+
+registerServiceWorker();
 
 /**
  * Starts the mock API (when enabled) before the first render so the app's

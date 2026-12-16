@@ -1,90 +1,19 @@
 import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
 import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Browser,
-  type Page,
-} from '@playwright/test';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc.js';
-import timezone from 'dayjs/plugin/timezone.js';
+  dayjs,
+  laDay,
+  newClient,
+  notice,
+  openAs,
+  publish,
+  shown,
+  times,
+  token,
+  ZONE,
+  ZONE_TWO,
+} from './helpers';
 import { API_URL } from '../playwright.api.config';
-
-dayjs.extend(utc);
-dayjs.extend(timezone);
-
-const ZONE = 'America/Los_Angeles';
-/** Client Two's profile zone (fixtures): the page shows times there. */
-const ZONE_TWO = 'Europe/Berlin';
-
-/** How a time given in LA local "HH:mm" on a day reads in another zone. */
-const shown = (offset: number, hhmm: string, zone: string) =>
-  dayjs
-    .tz(`${laDay(offset).format('YYYY-MM-DD')}T${hhmm}`, ZONE)
-    .tz(zone)
-    .format('h:mm A');
-
-/** A day from today in Los Angeles (the fixture clients' zone). */
-const laDay = (offset: number) =>
-  dayjs().tz(ZONE).startOf('day').add(offset, 'day');
-
-async function token(request: APIRequestContext, handle: string) {
-  const res = await request.post(`${API_URL}/auth/demo-login`, {
-    data: { handle },
-  });
-  expect(res.ok()).toBeTruthy();
-  return (await res.json()).token as string;
-}
-
-/** Provider A publishes a window on a day, local LA times "HH:mm". */
-async function publish(
-  request: APIRequestContext,
-  offset: number,
-  from: string,
-  to: string
-) {
-  const at = (hhmm: string) =>
-    dayjs.tz(`${laDay(offset).format('YYYY-MM-DD')}T${hhmm}`, ZONE);
-  const res = await request.post(`${API_URL}/availability`, {
-    headers: { Authorization: `Bearer ${await token(request, 'provider1')}` },
-    data: {
-      startsAt: at(from).toISOString(),
-      endsAt: at(to).toISOString(),
-      timezone: ZONE,
-    },
-  });
-  expect(res.status()).toBe(201);
-}
-
-async function openAs(page: Page, who: 'One' | 'Two', dayOffset: number) {
-  await page.goto('/book');
-  await page.getByRole('button', { name: `Continue as Client ${who}` }).click();
-  await page.getByRole('button', { name: 'Provider A' }).click();
-  await chooseDay(page, dayOffset);
-}
-
-async function chooseDay(page: Page, offset: number) {
-  const d = laDay(offset);
-  await page
-    .getByRole('group', { name: 'Select a date' })
-    .getByRole('button', { name: `${d.format('ddd D')} ${d.format('MMMM')}` })
-    .click();
-}
-
-/** The booking page's own message (not a global toast). */
-const notice = (page: Page) =>
-  page.locator('#booking-notice').getByRole('alert');
-
-const times = (page: Page) =>
-  page.getByRole('group', { name: 'Select a time' });
-
-async function newClient(browser: Browser, who: 'One' | 'Two', day: number) {
-  const context = await browser.newContext({ timezoneId: ZONE });
-  const page = await context.newPage();
-  await openAs(page, who, day);
-  return { context, page };
-}
 
 test('a client books a time, sees it, and cancels it', async ({
   page,
@@ -267,7 +196,10 @@ test('signing out forgets the session', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Continue as Client One' })
   ).toBeVisible();
+  // The session and the saved schedule are gone from this device.
   expect(
-    await page.evaluate(() => sessionStorage.getItem('reservation.session.v1'))
-  ).toBeNull();
+    await page.evaluate(() =>
+      Object.keys(localStorage).filter((k) => k.startsWith('reservation.'))
+    )
+  ).toEqual([]);
 });
