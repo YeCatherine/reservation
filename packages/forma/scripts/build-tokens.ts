@@ -28,3 +28,10 @@ for (const [name, content] of files) {
     `forma: wrote dist/${name} (${Buffer.byteLength(content)} bytes)`
   );
 }
+
+// Source file, not dist: native components import this type, and
+// test/native-theme.test.ts fails when it no longer matches the tokens.
+const themeTypes = join(root, 'src/native/theme.generated.ts');
+mkdirSync(dirname(themeTypes), { recursive: true });
+writeFileSync(themeTypes, out.nativeThemeTypes);
+console.log('forma: wrote src/native/theme.generated.ts');
