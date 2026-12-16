@@ -27,3 +27,7 @@ dist-ssr
 test-results/*
 
 *storybook.log
+
+# Storybook build and local visual baselines (platform-specific, not committed)
+storybook-static
+tests-storybook/__screenshots__

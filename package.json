@@ -17,8 +17,11 @@
     "test:unit": "vitest run",
     "test:ui": "playwright test --ui",
     "test:gen": "npx playwright codegen",
+    "prestorybook": "npm -w @forma/ui run build:tokens",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "prebuild-storybook": "npm -w @forma/ui run build:tokens",
+    "build-storybook": "storybook build",
+    "test:storybook": "npm run build-storybook -- --quiet && playwright test -c playwright.storybook.config.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",
