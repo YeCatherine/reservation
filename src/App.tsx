@@ -4,6 +4,7 @@ import ProviderPage from './pages/ProviderPage';
 import ClientPage from './pages/ClientPage';
 import NotFound from './pages/NotFound';
 import BookPage from './pages/BookPage';
+import SchedulePage from './pages/SchedulePage';
 import Login from './components/Auth/Login.tsx';
 import LayoutWrapper from './components/ui/LayoutWrapper.tsx';
 import './App.css';
@@ -31,6 +32,7 @@ const App: React.FC = () => {
             <Route path="/client" element={<ClientPage />} />
           </Route>
           <Route path="/book" element={<BookPage />} />
+          <Route path="/schedule" element={<SchedulePage />} />
           <Route path="/login" element={<Login />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

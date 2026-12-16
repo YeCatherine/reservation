@@ -154,6 +154,24 @@ tests, `npm run test:api-e2e` (throwaway PostgreSQL on 5109, API on 5103,
 production build without the mock on 5102). The API URL is set at build time
 with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
 
+## Provider schedule on the Reservation API (`/schedule`)
+
+`/schedule` shows a provider's week from the API in the provider's time
+zone: opening hours as shaded blocks and visits (booked or held) on top.
+
+- **Placement:** an hour is 64 px; items sit at their exact minute
+  (`src/schedule/placement.ts`), cross-midnight items are split per day,
+  daylight-saving days keep wall-clock times, overlapping items sit side by
+  side.
+- **Agenda:** below the `md` breakpoint (and with the Week/Agenda toggle) the
+  week is a list by day, with no sideways scrolling.
+- **Opening hours:** add a window (date, from, to in 15-minute steps) or
+  withdraw one. Overlaps and windows with a booking in them are refused
+  with a message.
+
+Not done yet (R16): team permissions and rescheduling a visit; the API has
+no endpoints for them.
+
 ## Installed app and offline use
 
 Production builds register a service worker (`public/sw.js`) and a web app

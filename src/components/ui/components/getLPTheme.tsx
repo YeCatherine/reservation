@@ -294,10 +294,14 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
             textTransform: 'none',
             borderRadius: '10px',
             fontWeight: 500,
+            // MUI's default grey was 4.46:1 on the light Paper background.
+            ...(theme.palette.mode === 'light' && { color: gray[700] }),
             ...(theme.palette.mode === 'dark' && {
-              color: gray[400],
+              // gray[400] was 4.3:1 on raised (Paper) surfaces.
+              color: gray[300],
               boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
-              '&.Mui-selected': { color: brand[200] },
+              // brand[200] reached only 3.9:1 on the selected background.
+              '&.Mui-selected': { color: brand[50] },
             }),
             '&.Mui-focusVisible': {
               outline: `3px solid ${theme.palette.mode === 'dark' ? brand[200] : brand[500]}`,

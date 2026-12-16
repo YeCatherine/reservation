@@ -23,6 +23,7 @@ import {
   type Session,
 } from './session';
 import { suggestAlternatives, upcoming } from './alternatives';
+import SignIn from './SignIn';
 import { clearPrivateData, recall, remember } from './offline';
 
 dayjs.extend(utc);
@@ -55,49 +56,6 @@ type Notice =
 const newKey = () =>
   globalThis.crypto?.randomUUID?.() ??
   `k-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-function SignIn({ onSignedIn }: { onSignedIn: (s: Session) => void }) {
-  const [error, setError] = useState<string | null>(null);
-  const signIn = async (handle: string) => {
-    setError(null);
-    const { data, error: failed } = await api
-      .POST('/auth/demo-login', { body: { handle } })
-      .catch(() => ({ data: undefined, error: { message: 'offline' } }));
-    if (!data) {
-      setError(
-        failed && 'message' in failed && failed.message === 'offline'
-          ? 'The booking service cannot be reached. Check your connection and try again.'
-          : 'Demo sign-in is not available on this server.'
-      );
-      return;
-    }
-    onSignedIn(data);
-  };
-  return (
-    <Box component="section" aria-labelledby="sign-in">
-      <Typography id="sign-in" component="h2" variant="h6" sx={{ mt: 2 }}>
-        Sign in to book
-      </Typography>
-      <Typography sx={{ mt: 1 }}>
-        Demo accounts of the local booking service (started with
-        DEMO_LOGIN=true):
-      </Typography>
-      <Stack direction="row" spacing={2} sx={{ mt: 2, flexWrap: 'wrap' }}>
-        <Button variant="contained" onClick={() => signIn('client1')}>
-          Continue as Client One
-        </Button>
-        <Button variant="outlined" onClick={() => signIn('client2')}>
-          Continue as Client Two
-        </Button>
-      </Stack>
-      {error && (
-        <Alert severity="error" sx={{ mt: 2 }}>
-          {error}
-        </Alert>
-      )}
-    </Box>
-  );
-}
 
 /** Whether the browser says it is online; follows the online/offline events. */
 function useOnline() {
@@ -265,6 +223,11 @@ export default function BookVisit() {
           Book a visit
         </Typography>
         <SignIn
+          title="Sign in to book"
+          accounts={[
+            { handle: 'client1', label: 'Client One' },
+            { handle: 'client2', label: 'Client Two' },
+          ]}
           onSignedIn={(s) => {
             saveSession(s);
             api.signIn(s.token);
