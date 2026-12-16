@@ -1,4 +1,8 @@
-import type { ButtonHTMLAttributes, ReactElement } from 'react';
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  ReactElement,
+} from 'react';
 import type { ButtonProps, IconButtonProps } from '../contracts';
 import { cx } from './cx';
 
@@ -7,7 +11,20 @@ type NativeButton = Omit<
   'children' | 'onClick' | 'disabled'
 >;
 
-export type WebButtonProps = ButtonProps & NativeButton;
+type LinkAttributes = Pick<
+  AnchorHTMLAttributes<HTMLAnchorElement>,
+  'href' | 'target' | 'rel' | 'download' | 'hrefLang' | 'referrerPolicy'
+>;
+
+export type WebButtonProps = ButtonProps &
+  NativeButton &
+  LinkAttributes & {
+    /**
+     * Renders a link (anchor element) styled as a button. Implied by `href`. A disabled or
+     * loading link drops its href, so it cannot be followed.
+     */
+    as?: 'button' | 'a';
+  };
 
 export function Button({
   variant = 'primary',
@@ -20,25 +37,17 @@ export function Button({
   children,
   className,
   type = 'button',
+  as,
+  href,
+  target,
+  rel,
+  download,
+  hrefLang,
+  referrerPolicy,
   ...rest
 }: WebButtonProps): ReactElement {
-  return (
-    <button
-      {...rest}
-      type={type}
-      className={cx('forma-button', 'forma-focusable', className)}
-      data-variant={variant}
-      data-size={size}
-      disabled={disabled}
-      // A loading button stays focusable so focus is not lost mid-action.
-      aria-disabled={loading || undefined}
-      aria-busy={loading || undefined}
-      onClick={(event) => {
-        // Also stops a loading submit button from submitting again.
-        if (loading) event.preventDefault();
-        else onPress?.();
-      }}
-    >
+  const content = (
+    <>
       {loading ? (
         <span className="forma-spinner" aria-hidden="true" />
       ) : (
@@ -54,6 +63,53 @@ export function Button({
           {iconEnd}
         </span>
       )}
+    </>
+  );
+  const shared = {
+    'data-variant': variant,
+    'data-size': size,
+    'aria-busy': loading || undefined,
+  };
+  if (as === 'a' || href !== undefined) {
+    const inert = disabled || loading;
+    const anchorRest = rest as AnchorHTMLAttributes<HTMLAnchorElement>;
+    return (
+      <a
+        {...anchorRest}
+        {...shared}
+        className={cx('forma-button', 'forma-focusable', className)}
+        href={inert ? undefined : href}
+        target={target}
+        rel={rel}
+        download={download}
+        hrefLang={hrefLang}
+        referrerPolicy={referrerPolicy}
+        aria-disabled={inert || undefined}
+        onClick={(event) => {
+          if (inert) event.preventDefault();
+          else onPress?.();
+        }}
+      >
+        {content}
+      </a>
+    );
+  }
+  return (
+    <button
+      {...rest}
+      {...shared}
+      className={cx('forma-button', 'forma-focusable', className)}
+      type={type}
+      disabled={disabled}
+      // A loading button stays focusable so focus is not lost mid-action.
+      aria-disabled={loading || undefined}
+      onClick={(event) => {
+        // Also stops a loading submit button from submitting again.
+        if (loading) event.preventDefault();
+        else onPress?.();
+      }}
+    >
+      {content}
     </button>
   );
 }

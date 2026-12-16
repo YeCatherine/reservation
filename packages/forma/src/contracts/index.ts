@@ -49,7 +49,17 @@ export interface InputProps {
   error?: string;
   hint?: string;
   disabled?: boolean;
-  type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url' | 'number';
+  type?:
+    | 'text'
+    | 'email'
+    | 'password'
+    | 'search'
+    | 'tel'
+    | 'url'
+    | 'number'
+    | 'date'
+    | 'time'
+    | 'datetime-local';
 }
 
 export interface SelectOption {
@@ -139,14 +149,21 @@ export interface SkeletonProps {
   radius?: number | string;
 }
 
+/** Heading level of a state's title (web: h1–h6; native: always a header). */
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+
 export interface EmptyStateProps {
   title: string;
+  /** Default 2. */
+  headingLevel?: HeadingLevel;
   description?: string;
   action?: ReactNode;
 }
 
 export interface ErrorStateProps {
   title: string;
+  /** Default 2. */
+  headingLevel?: HeadingLevel;
   description?: string;
   onRetry?: () => void;
   retryLabel?: string;

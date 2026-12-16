@@ -1,5 +1,6 @@
-import type { ReactElement } from 'react';
+import type { HTMLAttributes, ReactElement } from 'react';
 import type { ProgressProps, SkeletonProps } from '../contracts';
+import { cx } from './cx';
 
 const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);
 
@@ -37,19 +38,28 @@ const toCss = (value: number | string | undefined) =>
   typeof value === 'number' ? `${value}px` : value;
 
 /** Decorative placeholder; the loading container should carry aria-busy. */
+export type WebSkeletonProps = SkeletonProps &
+  Omit<HTMLAttributes<HTMLSpanElement>, 'children'>;
+
+/** aria-hidden placeholder; your style is merged after the size styles. */
 export function Skeleton({
   width,
   height = 16,
   radius,
-}: SkeletonProps): ReactElement {
+  className,
+  style,
+  ...rest
+}: WebSkeletonProps): ReactElement {
   return (
     <span
+      {...rest}
       aria-hidden="true"
-      className="forma-skeleton"
+      className={cx('forma-skeleton', className)}
       style={{
         width: toCss(width) ?? '100%',
         height: toCss(height),
         borderRadius: toCss(radius),
+        ...style,
       }}
     />
   );

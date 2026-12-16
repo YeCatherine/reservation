@@ -1,5 +1,9 @@
-import type { ReactElement } from 'react';
+import type { HTMLAttributes, ReactElement } from 'react';
 import type { ChipProps } from '../contracts';
+import { cx } from './cx';
+
+export type WebChipProps = ChipProps &
+  Omit<HTMLAttributes<HTMLSpanElement>, 'children' | 'onClick'>;
 
 /**
  * A toggle chip when `onPress` is given (aria-pressed), otherwise static
@@ -11,7 +15,9 @@ export function Chip({
   onPress,
   icon,
   onRemove,
-}: ChipProps): ReactElement {
+  className,
+  ...rest
+}: WebChipProps): ReactElement {
   const content = (
     <>
       {icon && (
@@ -23,7 +29,11 @@ export function Chip({
     </>
   );
   return (
-    <span className="forma-chip" data-selected={selected || undefined}>
+    <span
+      {...rest}
+      className={cx('forma-chip', className)}
+      data-selected={selected || undefined}
+    >
       {onPress ? (
         <button
           type="button"

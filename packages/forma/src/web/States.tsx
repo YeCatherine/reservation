@@ -12,10 +12,12 @@ export function EmptyState({
   title,
   description,
   action,
+  headingLevel = 2,
 }: EmptyStateProps): ReactElement {
+  const Heading = `h${headingLevel}` as const;
   return (
     <section className="forma-state" data-kind="empty">
-      <h2 className="forma-state-title">{title}</h2>
+      <Heading className="forma-state-title">{title}</Heading>
       {description && <p className="forma-state-description">{description}</p>}
       {action && <div className="forma-state-action">{action}</div>}
     </section>
@@ -27,10 +29,12 @@ export function ErrorState({
   description,
   onRetry,
   retryLabel = 'Try again',
+  headingLevel = 2,
 }: ErrorStateProps): ReactElement {
+  const Heading = `h${headingLevel}` as const;
   return (
     <section className="forma-state" data-kind="error" role="alert">
-      <h2 className="forma-state-title">{title}</h2>
+      <Heading className="forma-state-title">{title}</Heading>
       {description && <p className="forma-state-description">{description}</p>}
       {onRetry && (
         <div className="forma-state-action">

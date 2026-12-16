@@ -20,6 +20,11 @@ const keyboard: Record<Kind, KeyboardTypeOptions> = {
   tel: 'phone-pad',
   url: 'url',
   number: 'numeric',
+  // No date keyboard on native: text entry (e.g. 2026-06-10); use a picker
+  // from your app for richer input.
+  date: 'numbers-and-punctuation',
+  time: 'numbers-and-punctuation',
+  'datetime-local': 'numbers-and-punctuation',
 };
 
 export type NativeInputProps = InputProps &

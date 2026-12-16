@@ -68,7 +68,7 @@ describe('visible focus', () => {
     for (const file of readdirSync(webDir).filter((f) => f.endsWith('.tsx'))) {
       const source = readFileSync(join(webDir, file), 'utf8');
       for (const match of source.matchAll(
-        /<(button|input|select)\b(?:[^>]|=>)*?(?<!=)>/g
+        /<(button|input|select|a)\b(?:[^>]|=>)*?(?<!=)>/g
       )) {
         if (!match[0].includes('forma-focusable'))
           missing.push(`${file}: ${match[1]}`);
