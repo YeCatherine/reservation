@@ -26,14 +26,16 @@
       "types": "./dist/native/tokens.d.ts",
       "default": "./dist/native/tokens.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./dist/*": "./dist/*"
   },
   "scripts": {
     "build:tokens": "vite-node scripts/build-tokens.ts",
     "build:web": "vite build -c vite.lib.config.ts && tsc -p tsconfig.build.json",
     "build": "npm run build:tokens && npm run build:web",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

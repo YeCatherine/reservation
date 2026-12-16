@@ -134,3 +134,33 @@ describe('target sizes', () => {
     );
   });
 });
+
+describe('React 17 compatibility', () => {
+  it('never names React 18-only exports statically (webpack 5 rejects them on React 17)', () => {
+    const react18Only = [
+      'useId',
+      'useSyncExternalStore',
+      'useTransition',
+      'useDeferredValue',
+      'useInsertionEffect',
+      'startTransition',
+    ];
+    const offenders: string[] = [];
+    for (const file of readdirSync(webDir).filter((f) => /\.tsx?$/.test(f))) {
+      const source = readFileSync(join(webDir, file), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '');
+      for (const name of react18Only) {
+        if (
+          new RegExp(
+            // React.x, (React as T).x, React['x'] and named imports.
+            `React(?:\\s+as\\s+[\\s\\S]{0,80}?\\))?(?:\\.${name}\\b|\\[['"]${name}['"]\\])|import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*'react'`
+          ).test(source)
+        ) {
+          offenders.push(`${file}: ${name}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

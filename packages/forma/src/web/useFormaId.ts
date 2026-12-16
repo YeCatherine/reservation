@@ -11,7 +11,10 @@ function useIdFallback(): string {
   return id;
 }
 
-const reactUseId = (React as { useId?: () => string }).useId;
+// Read useId from a plain copy of React's exports. A direct `React.useId`
+// is checked at build time by webpack 5 against React 17's export list and
+// fails the consumer's build ("export 'useId' was not found in 'react'").
+const reactExports: { useId?: () => string } = { ...React };
 
 // Chosen once per module load, so the hook order never changes between renders.
-export const useFormaId: () => string = reactUseId ?? useIdFallback;
+export const useFormaId: () => string = reactExports.useId ?? useIdFallback;
