@@ -5,7 +5,20 @@ export const RESERVATION_API_URL = (
   import.meta.env.VITE_RESERVATION_API_URL || 'http://127.0.0.1:5106'
 ).replace(/\/+$/, '');
 
-export const api = createReservationClient(RESERVATION_API_URL);
+/**
+ * The API client the booking and schedule screens use. A live binding:
+ * configureApi (the booking remote, given the host's API URL at mount)
+ * replaces it before anything renders.
+ */
+export let api = createReservationClient(RESERVATION_API_URL);
+let apiUrl = RESERVATION_API_URL;
+
+export function configureApi(baseUrl: string) {
+  const url = baseUrl.replace(/\/+$/, '');
+  if (url === apiUrl) return;
+  apiUrl = url;
+  api = createReservationClient(url);
+}
 
 export type Session = { token: string; expiresAt: string; user: User };
 

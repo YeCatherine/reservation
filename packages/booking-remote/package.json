@@ -1,0 +1,19 @@
+{
+  "name": "@reservation/booking-remote",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The booking screen as a separately built Module Federation remote, behind a versioned mount contract (src/contract.ts).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5110 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --strictPort",
+    "test": "vitest run"
+  },
+  "exports": {
+    "./contract": "./src/contract.ts"
+  },
+  "devDependencies": {
+    "@module-federation/vite": "^1.26.1"
+  }
+}

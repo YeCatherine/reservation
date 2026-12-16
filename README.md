@@ -181,6 +181,22 @@ booking where it was.
   zone, and view-only members get no editing controls. The API enforces the
   permission (`?providerId=` on `/availability` and `/reservations`).
 
+## Booking screen as a separately built module
+
+`packages/booking-remote` builds the `/book` booking screen on its own as a
+Module Federation remote with a versioned mount contract. Build the app with
+`VITE_BOOKING_REMOTE_URL=<remote origin>` and `/book` loads it at runtime,
+sharing the app's React; without it, `/book` uses the built-in screen and
+ships no federation code. A remote that is slow (`VITE_BOOKING_REMOTE_TIMEOUT_MS`,
+default 4000), fails to load, crashes or implements another contract major is
+replaced by the built-in screen with a short status line. `/book?inspect`
+shows a module inspector with rollback. Details:
+[packages/booking-remote/README.md](packages/booking-remote/README.md).
+
+```sh
+npx playwright test -c playwright.remote.config.ts   # API :5113, remotes :5110/:5111, app :5112
+```
+
 ## Installed app and offline use
 
 Production builds register a service worker (`public/sw.js`) and a web app
