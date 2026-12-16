@@ -34,6 +34,37 @@ describe('migration files', () => {
   });
 });
 
+describe('btree_gist ownership', () => {
+  const extension = async () =>
+    (
+      await db.query(
+        `SELECT obj_description(oid, 'pg_extension') AS note
+           FROM pg_extension WHERE extname = 'btree_gist'`
+      )
+    ).rows[0];
+
+  it('down keeps a btree_gist that existed before 0001', async () => {
+    await db.query('CREATE EXTENSION btree_gist');
+    await db.query(
+      `COMMENT ON EXTENSION btree_gist IS 'owned by someone else'`
+    );
+    try {
+      await migrateUp(db);
+      await migrateDown(db, { steps: Infinity });
+      expect(await extension()).toEqual({ note: 'owned by someone else' });
+    } finally {
+      await db.query('DROP EXTENSION IF EXISTS btree_gist');
+    }
+  });
+
+  it('down drops the btree_gist that 0001 created', async () => {
+    await migrateUp(db);
+    expect(await extension()).toBeDefined();
+    await migrateDown(db, { steps: Infinity });
+    expect(await extension()).toBeUndefined();
+  });
+});
+
 describe('up and down', () => {
   it('up from empty creates the schema; down all returns to empty', async () => {
     const empty = await schemaObjects(db);

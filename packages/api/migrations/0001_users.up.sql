@@ -1,5 +1,13 @@
 -- People who use the app. A provider offers time; a client books it.
-CREATE EXTENSION IF NOT EXISTS btree_gist;
+-- btree_gist may already exist and belong to something else: create it only
+-- when missing, and mark it so 0001's down drops only what 0001 created.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'btree_gist') THEN
+    CREATE EXTENSION btree_gist;
+    COMMENT ON EXTENSION btree_gist IS 'created by reservation migration 0001';
+  END IF;
+END $$;
 
 -- True for names PostgreSQL knows as IANA zones (e.g. America/Los_Angeles).
 CREATE FUNCTION is_iana_timezone(tz text) RETURNS boolean
