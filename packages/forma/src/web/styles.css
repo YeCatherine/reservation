@@ -81,11 +81,16 @@
 .forma-icon-button:hover:not(:disabled) {
   background: var(--_bg-hover);
 }
+/* Disabled controls are exempt from contrast (WCAG 1.4.3) and dim. */
 .forma-button:disabled,
-.forma-icon-button:disabled,
-.forma-button[aria-disabled='true'] {
+.forma-icon-button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+/* Loading keeps full label contrast (design decision S08): the spinner,
+   aria-busy and aria-disabled say it is busy, and presses are ignored. */
+.forma-button[aria-busy='true'] {
+  cursor: progress;
 }
 [data-variant='secondary'].forma-button,
 [data-variant='secondary'].forma-icon-button {
