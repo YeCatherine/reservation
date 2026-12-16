@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import type { ReactTestInstance } from 'react-test-renderer';
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import { FormaProvider, type NativePlatform } from '../../src/native';
 import type { Brand, Mode } from '../../src/contracts';
 
@@ -74,7 +74,9 @@ export function touchArea(node: ReactTestInstance) {
  */
 export function fontScalingViolations(root: ReactTestInstance): string[] {
   const out: string[] = [];
-  for (const node of root.findAll((n) => (n.type as unknown) === 'Text')) {
+  for (const node of root.findAll(
+    (n) => (n.type as unknown) === 'Text' || (n.type as unknown) === 'TextInput'
+  )) {
     const style = StyleSheet.flatten(node.props.style) ?? {};
     const label = String(node.props.children);
     if (node.props.allowFontScaling === false)
@@ -91,8 +93,11 @@ export function fontScalingViolations(root: ReactTestInstance): string[] {
 /** Fixed heights on any ancestor of text clip it at large font sizes. */
 export function fixedHeightAroundText(root: ReactTestInstance): string[] {
   const out: string[] = [];
-  for (const text of root.findAll((n) => (n.type as unknown) === 'Text')) {
-    let node: ReactTestInstance | null = text.parent;
+  for (const text of root.findAll(
+    (n) => (n.type as unknown) === 'Text' || (n.type as unknown) === 'TextInput'
+  )) {
+    // Starts at the node itself: a TextInput with a fixed height clips too.
+    let node: ReactTestInstance | null = text;
     while (node) {
       if (typeof node.type === 'string') {
         const style = StyleSheet.flatten(node.props.style) as Box | undefined;
@@ -105,4 +110,11 @@ export function fixedHeightAroundText(root: ReactTestInstance): string[] {
     }
   }
   return out;
+}
+
+/** Host elements with an accessibilityRole, accessible or not (e.g. groups). */
+export function byRole(role: string): ReactTestInstance[] {
+  return screen.UNSAFE_root.findAll(
+    (n) => typeof n.type === 'string' && n.props.accessibilityRole === role
+  );
 }

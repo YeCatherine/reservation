@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { forwardRef } from 'react';
 import { Text, type TextProps } from 'react-native';
 import { useFormaTheme } from './context';
 import { fontWeight } from './style';
@@ -15,13 +15,10 @@ export interface FormaTextProps extends TextProps {
  * Text that follows the user's font size setting (Dynamic Type on iOS, font
  * scale on Android). No fixed lineHeight: a fixed one clips scaled text.
  */
-export function FormaText({
-  variant = 'body',
-  color,
-  weight,
-  style,
-  ...rest
-}: FormaTextProps): ReactElement {
+export const FormaText = forwardRef<Text, FormaTextProps>(function FormaText(
+  { variant = 'body', color, weight, style, ...rest },
+  ref
+) {
   const { theme } = useFormaTheme();
   const size = {
     body: theme.font.size.md,
@@ -33,6 +30,7 @@ export function FormaText({
     variant === 'heading' ? theme.font.native.heading : theme.font.native.body;
   return (
     <Text
+      ref={ref}
       {...rest}
       allowFontScaling
       style={[
@@ -50,4 +48,4 @@ export function FormaText({
       ]}
     />
   );
-}
+});

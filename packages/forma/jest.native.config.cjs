@@ -4,6 +4,7 @@ module.exports = {
   preset: 'react-native',
   rootDir: __dirname,
   testMatch: ['<rootDir>/test/native/**/*.test.{ts,tsx}'],
+  setupFilesAfterEnv: ['<rootDir>/test/native/setup.ts'],
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': [
       'babel-jest',
