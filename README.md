@@ -136,6 +136,24 @@ If given more time, the following features and improvements would be added:
 11. **Multi-browser and Device Support**
 12. **PWA Features:** Offline mode, push notifications, and mobile-friendly features.
 
+## Booking on the Reservation API (`/book`)
+
+`/book` is the client booking screen on the real Reservation API
+(`packages/api`), not the in-browser mock: sign in with a demo client, pick
+a provider, a day and a free time, then confirm. Times show in the client's
+profile time zone, with the zone named above the dates.
+
+- A time someone else took meanwhile is refused by the database (409); the
+  screen says so and offers the nearest free times that day, else that week.
+- Each booking attempt sends one idempotency key, so retrying after a lost
+  answer books once.
+- The session is kept in `sessionStorage` and removed on sign-out.
+
+Run it locally: `bash scripts/smoke.sh` checks the whole stack once; for the browser
+tests, `npm run test:api-e2e` (throwaway PostgreSQL on 5109, API on 5103,
+production build without the mock on 5102). The API URL is set at build time
+with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
+
 ## Browser matrix
 
 `npm run test:matrix` runs the main journeys (client holds, assigns and confirms a slot; provider schedule; login and its error) in Chromium, WebKit and Firefox at 360, 390, 768 and 1440 px, in the light and dark themes. Each step fails on sideways scrolling or a control cut off at the edge. `MATRIX_SHOTS=<folder>` saves a screenshot of every step. Install the browsers once with `npx playwright install chromium webkit firefox`.

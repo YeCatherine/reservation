@@ -31,7 +31,8 @@ test('the home page renders without the crash screen or demo logins', async ({
 test('an API failure is reported as a readable, persistent error', async ({
   page,
 }) => {
-  await page.goto('/');
+  // The client page loads providers on arrival (the login page loads none).
+  await page.goto('/client');
   const alert = page
     .getByRole('alert')
     .filter({ hasText: 'The booking server sent an unexpected response' });

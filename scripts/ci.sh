@@ -59,4 +59,7 @@ npx playwright install ${CI:+--with-deps} chromium
 npm test
 npm run test:nobackend
 
+step "browser tests on the Reservation API (/book)"
+npm run test:api-e2e
+
 step "all checks passed"

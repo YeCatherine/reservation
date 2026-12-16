@@ -23,7 +23,8 @@
     "prebuild-storybook": "npm -w @forma/ui run build:tokens",
     "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
     "test:storybook": "npm run build-storybook -- --quiet && playwright test -c playwright.storybook.config.ts",
-    "test:matrix": "playwright test -c playwright.matrix.config.ts"
+    "test:matrix": "playwright test -c playwright.matrix.config.ts",
+    "test:api-e2e": "playwright test -c playwright.api.config.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",

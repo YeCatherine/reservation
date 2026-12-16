@@ -11,13 +11,20 @@ import { ModalProvider } from './Modal/context/ModalProvider.tsx';
 const ContextProviders = ({ children }) => (
   <AuthProvider>
     <DayProvider>
-      <ProviderContextProvider>
-        <ReservationProvider>
-          <ModalProvider>{children}</ModalProvider>
-        </ReservationProvider>
-      </ProviderContextProvider>
+      <ModalProvider>{children}</ModalProvider>
     </DayProvider>
   </AuthProvider>
+);
+
+/**
+ * Providers, availability and reservations from the mock-era API. They load
+ * on mount, so only the pages that use them (/provider, /client) get them:
+ * other routes (/book on the Reservation API, /login) no longer fetch them.
+ */
+export const LegacyDataProviders = ({ children }) => (
+  <ProviderContextProvider>
+    <ReservationProvider>{children}</ReservationProvider>
+  </ProviderContextProvider>
 );
 
 export default function AppProviders({ children }) {
