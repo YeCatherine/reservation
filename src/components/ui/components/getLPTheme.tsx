@@ -402,6 +402,8 @@ export default function getLPTheme(mode: PaletteMode): ThemeOptions {
                 '&:hover': {
                   backgroundColor: alpha(brand[300], 0.3),
                   borderColor: brand[200],
+                  // brand[500] reached only 4.18:1 on the hover tint.
+                  color: brand[700],
                 },
                 ...(theme.palette.mode === 'dark' && {
                   backgroundColor: alpha(brand[600], 0.1),
