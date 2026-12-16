@@ -1,0 +1,491 @@
+/**
+ * The REST API end to end: a real HTTP server on a random port, the
+ * throwaway database, a fixed clock and the generated typed client. Every
+ * response is checked against the status codes and schemas the OpenAPI
+ * contract declares for its operation.
+ */
+import type { INestApplication } from '@nestjs/common';
+import pg from 'pg';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { createReservationClient, type ReservationClient } from '../src/client';
+import { FIXTURE_DATE, resetFixtures, users } from '../src/db/fixtures';
+import { migrateDown, migrateUp } from '../src/db/migrate';
+import { issueToken } from '../src/http/auth';
+import { createApi } from '../src/http/app';
+import { document } from '../src/http/openapi';
+import { responseSchema, validator } from '../src/http/validation';
+import { connect } from './helpers';
+import { inject } from 'vitest';
+
+const [P1, P2, C1, C2] = users.map((u) => u.id);
+const SECRET = 'test-secret-'.padEnd(40, 'x');
+let now = new Date(`${FIXTURE_DATE}T16:00:00Z`); // 09:00 Pacific
+const minutes = (m: number) => new Date(now.getTime() + m * 60_000);
+
+let db: pg.Client;
+let pool: pg.Pool;
+let app: INestApplication;
+let baseUrl: string;
+/** Contract problems seen in any response: must stay empty. */
+const violations: string[] = [];
+
+/** The OpenAPI path template a concrete URL path belongs to. */
+function templateOf(path: string): string | undefined {
+  return Object.keys(document.paths).find((template) =>
+    new RegExp(`^${template.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(path)
+  );
+}
+
+async function checkContract(request: Request, response: Response) {
+  const path = new URL(request.url).pathname;
+  const template = templateOf(path);
+  const method = request.method.toLowerCase();
+  const operation =
+    template &&
+    (document.paths as Record<string, Record<string, { responses: object }>>)[
+      template
+    ][method];
+  if (!operation) {
+    violations.push(`${request.method} ${path}: not in the contract`);
+    return;
+  }
+  if (!(String(response.status) in operation.responses)) {
+    violations.push(
+      `${request.method} ${template}: undeclared status ${response.status}`
+    );
+    return;
+  }
+  if (response.status === 204) return;
+  const schema = responseSchema(template, method, response.status);
+  const body = await response.clone().json();
+  const fn = validator(schema ?? {});
+  if (schema && !fn(body)) {
+    violations.push(
+      `${request.method} ${template} ${response.status}: ${JSON.stringify(fn.errors)}`
+    );
+  }
+}
+
+function client(token?: string): ReservationClient {
+  const api = createReservationClient(baseUrl);
+  api.use({
+    async onResponse({ request, response }) {
+      await checkContract(request, response);
+      return response;
+    },
+  });
+  if (token) api.signIn(token);
+  return api;
+}
+const as = (userId: string) => client(issueToken(SECRET, userId, now).token);
+
+const slotAt = async (
+  local: string,
+  provider = P1,
+  tz = 'America/Los_Angeles'
+) =>
+  (
+    await db.query(
+      'SELECT id FROM slots WHERE provider_id = $1 AND starts_at = $2::timestamp AT TIME ZONE $3',
+      [provider, local, tz]
+    )
+  ).rows[0].id as string;
+
+beforeAll(async () => {
+  db = await connect();
+  await migrateDown(db, { steps: Infinity });
+  await migrateUp(db);
+  pool = new pg.Pool({ connectionString: inject('databaseUrl'), max: 8 });
+  app = await createApi({
+    pool,
+    config: { secret: SECRET, demoLogin: true },
+    clock: { now: () => now },
+  });
+  await app.listen(0, '127.0.0.1');
+  baseUrl = (await app.getUrl()).replace('[::1]', '127.0.0.1');
+});
+afterAll(async () => {
+  await app?.close();
+  await pool?.end();
+  await migrateDown(db, { steps: Infinity });
+  await db.end();
+});
+afterEach(() => {
+  // Every response of the test matched the contract.
+  expect(violations.splice(0)).toEqual([]);
+});
+beforeEach(async () => {
+  now = new Date(`${FIXTURE_DATE}T16:00:00Z`);
+  await resetFixtures(db);
+});
+
+describe('signing in', () => {
+  it('signs in a demo user and returns who they are', async () => {
+    const api = client();
+    const { data, response } = await api.POST('/auth/demo-login', {
+      body: { handle: 'client1' },
+    });
+    expect(response.status).toBe(200);
+    expect(data?.user).toMatchObject({
+      id: C1,
+      role: 'client',
+      handle: 'client1',
+    });
+    api.signIn(data!.token);
+    expect((await api.GET('/me')).data?.id).toBe(C1);
+  });
+
+  it('refuses missing, forged, tampered and expired tokens', async () => {
+    expect((await client().GET('/me')).response.status).toBe(401);
+    expect((await client('nonsense').GET('/me')).response.status).toBe(401);
+    const forged = issueToken('another-secret'.padEnd(40, 'y'), C1, now).token;
+    expect((await client(forged).GET('/me')).response.status).toBe(401);
+    const [payload, signature] = issueToken(SECRET, C1, now).token.split('.');
+    const otherUser = Buffer.from(
+      JSON.stringify({ sub: P1, exp: 9_999_999_999 })
+    ).toString('base64url');
+    expect(
+      (await client(`${otherUser}.${signature}`).GET('/me')).response.status
+    ).toBe(401);
+    expect(payload).not.toBe(otherUser);
+    const old = issueToken(
+      SECRET,
+      C1,
+      new Date(now.getTime() - 13 * 3_600_000)
+    ).token;
+    expect((await client(old).GET('/me')).response.status).toBe(401);
+  });
+
+  it('answers an unknown handle and a malformed body clearly', async () => {
+    expect(
+      (await client().POST('/auth/demo-login', { body: { handle: 'nobody' } }))
+        .response.status
+    ).toBe(404);
+    const bad = await client().POST('/auth/demo-login', {
+      body: { handle: 'client1', admin: true } as never,
+    });
+    expect(bad.response.status).toBe(400);
+    expect(JSON.stringify(bad.error)).toContain('admin');
+  });
+});
+
+describe('slots', () => {
+  it("lists a provider's day with taken and past slots, without saying who holds them", async () => {
+    const { data } = await as(C2).GET('/providers/{providerId}/slots', {
+      params: {
+        path: { providerId: P1 },
+        query: { from: '2026-06-12T07:00:00Z', to: '2026-06-13T07:00:00Z' },
+      },
+    });
+    expect(data).toHaveLength(28);
+    const at = (iso: string) => data!.find((s) => s.startsAt === iso)?.status;
+    expect(at('2026-06-12T15:15:00.000Z')).toBe('taken'); // 08:15 confirmed
+    expect(at('2026-06-12T16:30:00.000Z')).toBe('taken'); // 09:30 held until 09:30 today
+    expect(at('2026-06-12T17:30:00.000Z')).toBe('free'); // 10:30 cancelled
+    expect(Object.keys(data![0]).sort()).toEqual([
+      'endsAt',
+      'id',
+      'providerId',
+      'startsAt',
+      'status',
+    ]);
+    const today = await as(C2).GET('/providers/{providerId}/slots', {
+      params: {
+        path: { providerId: P1 },
+        query: { from: '2026-06-10T15:00:00Z', to: '2026-06-10T16:45:00Z' },
+      },
+    });
+    expect(today.data?.map((s) => s.status)).toEqual([
+      'past',
+      'past',
+      'past',
+      'past',
+      'past',
+      'free',
+      'free',
+    ]);
+    now = minutes(31); // the hold has run out
+    const later = await as(C2).GET('/providers/{providerId}/slots', {
+      params: {
+        path: { providerId: P1 },
+        query: { from: '2026-06-12T16:30:00Z', to: '2026-06-12T16:45:00Z' },
+      },
+    });
+    expect(later.data?.[0].status).toBe('free');
+  });
+
+  it('rejects bad ranges and unknown providers', async () => {
+    const get = (providerId: string, from: string, to: string) =>
+      as(C1).GET('/providers/{providerId}/slots', {
+        params: { path: { providerId }, query: { from, to } },
+      });
+    expect(
+      (await get(P1, 'yesterday', '2026-06-12T00:00:00Z')).response.status
+    ).toBe(400);
+    expect(
+      (await get(P1, '2026-06-12T00:00:00Z', '2026-06-11T00:00:00Z')).response
+        .status
+    ).toBe(400);
+    expect(
+      (await get(P1, '2026-06-01T00:00:00Z', '2026-07-15T00:00:00Z')).response
+        .status
+    ).toBe(400);
+    expect(
+      (await get('not-a-uuid', '2026-06-12T00:00:00Z', '2026-06-13T00:00:00Z'))
+        .response.status
+    ).toBe(400);
+    expect(
+      (await get(C1, '2026-06-12T00:00:00Z', '2026-06-13T00:00:00Z')).response
+        .status
+    ).toBe(404);
+  });
+});
+
+describe('reserving', () => {
+  it('holds, confirms and lists a reservation; a retry returns the same one', async () => {
+    const api = as(C1);
+    const slotId = await slotAt('2026-06-12 11:00');
+    const body = { slotId, idempotencyKey: 'web-attempt-1' };
+    const held = await api.POST('/reservations', { body });
+    expect(held.response.status).toBe(201);
+    expect(held.data).toMatchObject({
+      status: 'held',
+      holdExpiresAt: '2026-06-10T16:30:00.000Z',
+      providerId: P1,
+    });
+    const retry = await api.POST('/reservations', { body });
+    expect(retry.response.status).toBe(200);
+    expect(retry.data?.id).toBe(held.data?.id);
+    now = minutes(10);
+    const confirmed = await api.POST('/reservations/{reservationId}/confirm', {
+      params: { path: { reservationId: held.data!.id } },
+    });
+    expect(confirmed.data?.status).toBe('confirmed');
+    const mine = await api.GET('/reservations');
+    expect(mine.data?.map((r) => r.status)).toContain('confirmed');
+    expect(mine.data?.every((r) => r.clientId === C1)).toBe(true);
+  });
+
+  it('gives one of two simultaneous clients the slot and the other a 409', async () => {
+    const slotId = await slotAt('2026-06-12 11:15');
+    const [a, b] = await Promise.all([
+      as(C1).POST('/reservations', {
+        body: { slotId, idempotencyKey: 'race-client-1' },
+      }),
+      as(C2).POST('/reservations', {
+        body: { slotId, idempotencyKey: 'race-client-2' },
+      }),
+    ]);
+    expect([a.response.status, b.response.status].sort()).toEqual([201, 409]);
+  });
+
+  it('maps every refusal to its declared status', async () => {
+    const api = as(C1);
+    const post = (slotId: string, idempotencyKey: string) =>
+      api.POST('/reservations', { body: { slotId, idempotencyKey } });
+    expect(
+      (await post(await slotAt('2026-06-12 08:15'), 'taken-slot-1')).response
+        .status
+    ).toBe(409);
+    expect(
+      (await post(await slotAt('2026-06-10 08:00'), 'past-slot-01')).response
+        .status
+    ).toBe(422);
+    expect(
+      (await post('00000000-0000-4000-8000-00000000ffff', 'no-such-slot'))
+        .response.status
+    ).toBe(404);
+    await post(await slotAt('2026-06-12 12:00'), 'reused-key-1');
+    expect(
+      (await post(await slotAt('2026-06-12 12:15'), 'reused-key-1')).response
+        .status
+    ).toBe(422);
+    expect(
+      (
+        await api.POST('/reservations', {
+          body: { slotId: 'x', idempotencyKey: 'short' },
+        })
+      ).response.status
+    ).toBe(400);
+    expect(
+      (
+        await as(P1).POST('/reservations', {
+          body: {
+            slotId: await slotAt('2026-06-12 12:30'),
+            idempotencyKey: 'provider-try',
+          },
+        })
+      ).response.status
+    ).toBe(403);
+  });
+
+  it('refuses a late confirmation and frees the slot', async () => {
+    const slotId = await slotAt('2026-06-12 12:45');
+    const held = await as(C1).POST('/reservations', {
+      body: { slotId, idempotencyKey: 'too-slow-01' },
+    });
+    now = minutes(30);
+    const late = await as(C1).POST('/reservations/{reservationId}/confirm', {
+      params: { path: { reservationId: held.data!.id } },
+    });
+    expect(late.response.status).toBe(409);
+    expect(
+      (
+        await as(C2).POST('/reservations', {
+          body: { slotId, idempotencyKey: 'next-in-line' },
+        })
+      ).response.status
+    ).toBe(201);
+  });
+
+  it('keeps reservations private: others get 404 and their own lists', async () => {
+    const theirs = '00000000-0000-4000-8000-000000000101'; // confirmed by client one
+    const confirm = await as(C2).POST('/reservations/{reservationId}/confirm', {
+      params: { path: { reservationId: theirs } },
+    });
+    const cancel = await as(C2).POST('/reservations/{reservationId}/cancel', {
+      params: { path: { reservationId: theirs } },
+    });
+    expect([confirm.response.status, cancel.response.status]).toEqual([
+      404, 404,
+    ]);
+    const c2 = await as(C2).GET('/reservations');
+    expect(c2.data?.map((r) => r.id)).not.toContain(theirs);
+    const provider1 = await as(P1).GET('/reservations');
+    expect(provider1.data?.every((r) => r.providerId === P1)).toBe(true);
+    expect(provider1.data?.map((r) => r.id)).toContain(theirs);
+    const provider2 = await as(P2).GET('/reservations');
+    expect(provider2.data?.map((r) => r.id)).not.toContain(theirs);
+  });
+
+  it('cancels until the slot starts', async () => {
+    const theirs = '00000000-0000-4000-8000-000000000101';
+    const done = await as(C1).POST('/reservations/{reservationId}/cancel', {
+      params: { path: { reservationId: theirs } },
+    });
+    expect(done.data?.status).toBe('cancelled');
+    const again = await as(C1).POST('/reservations/{reservationId}/cancel', {
+      params: { path: { reservationId: theirs } },
+    });
+    expect(again.response.status).toBe(200);
+    now = new Date('2026-06-12T15:20:00Z');
+    const slotId = await slotAt('2026-06-12 13:00');
+    const held = await as(C1).POST('/reservations', {
+      body: { slotId, idempotencyKey: 'late-cancel' },
+    });
+    now = new Date('2026-06-12T20:05:00Z'); // 13:05 Pacific
+    const late = await as(C1).POST('/reservations/{reservationId}/cancel', {
+      params: { path: { reservationId: held.data!.id } },
+    });
+    expect(late.response.status).toBe(409);
+  });
+});
+
+describe('availability', () => {
+  const window = {
+    startsAt: '2026-06-15T15:00:00Z',
+    endsAt: '2026-06-15T17:00:00Z',
+    timezone: 'America/Los_Angeles',
+  };
+
+  it('lets a provider publish, list and withdraw a window', async () => {
+    const api = as(P1);
+    const created = await api.POST('/availability', { body: window });
+    expect(created.response.status).toBe(201);
+    expect(created.data).toMatchObject({ slotCount: 8, providerId: P1 });
+    expect((await api.GET('/availability')).data?.map((a) => a.id)).toContain(
+      created.data!.id
+    );
+    expect(
+      (await api.POST('/availability', { body: window })).response.status
+    ).toBe(409);
+    const gone = await api.DELETE('/availability/{availabilityId}', {
+      params: { path: { availabilityId: created.data!.id } },
+    });
+    expect(gone.response.status).toBe(204);
+  });
+
+  it('validates the window', async () => {
+    const post = (body: typeof window) =>
+      as(P1).POST('/availability', { body });
+    expect(
+      (await post({ ...window, timezone: 'Mars/Olympus' })).response.status
+    ).toBe(400);
+    expect(
+      (await post({ ...window, endsAt: window.startsAt })).response.status
+    ).toBe(400);
+    expect(
+      (await post({ ...window, startsAt: '2026-06-15T15:07:00Z' })).response
+        .status
+    ).toBe(400);
+    expect(
+      (await post({ ...window, startsAt: '2026-06-01T15:00:00Z' })).response
+        .status
+    ).toBe(400);
+    expect(
+      (await post({ ...window, endsAt: '2026-06-16T15:00:00Z' })).response
+        .status
+    ).toBe(400);
+  });
+
+  it('keeps windows to their owner and protects reserved ones', async () => {
+    expect(
+      (await as(C1).POST('/availability', { body: window })).response.status
+    ).toBe(403);
+    const fixtureWindow = (
+      await db.query(
+        "SELECT id FROM availability WHERE provider_id = $1 AND starts_at::date = '2026-06-12'",
+        [P1]
+      )
+    ).rows[0].id;
+    expect(
+      (
+        await as(P2).DELETE('/availability/{availabilityId}', {
+          params: { path: { availabilityId: fixtureWindow } },
+        })
+      ).response.status
+    ).toBe(404);
+    expect(
+      (
+        await as(P1).DELETE('/availability/{availabilityId}', {
+          params: { path: { availabilityId: fixtureWindow } },
+        })
+      ).response.status
+    ).toBe(409);
+  });
+});
+
+describe('the contract', () => {
+  it('is served and the health check reaches the database', async () => {
+    const health = await client().GET('/health');
+    expect(health.data).toEqual({ status: 'ok' });
+    const served = await fetch(`${baseUrl}/openapi.json`).then(
+      (r) => r.json() as Promise<{ openapi: string; paths: object }>
+    );
+    expect(served.openapi).toBe('3.1.0');
+    expect(Object.keys(served.paths)).toEqual(Object.keys(document.paths));
+  });
+
+  it('does not leak internals on unexpected input', async () => {
+    const response = await fetch(`${baseUrl}/reservations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${issueToken(SECRET, C1, now).token}`,
+      },
+      body: '{not json',
+    });
+    expect(response.status).toBe(400);
+    expect(response.headers.get('x-powered-by')).toBeNull();
+    const text = await response.text();
+    expect(text).not.toMatch(/at \w+ \(|node_modules/);
+  });
+});

@@ -1,6 +1,6 @@
 # @reservation/api
 
-The backend for the reservation app. It has the PostgreSQL schema, reversible migrations and synthetic fixtures. The REST API (NestJS) is added in R11.
+The backend for the reservation app: the PostgreSQL schema, reversible migrations, synthetic fixtures, and a NestJS REST API with an OpenAPI 3.1 contract and a typed client.
 
 ## Data model
 
@@ -62,3 +62,49 @@ IDs are fixed, so every reset produces identical rows.
 - The cluster listens only on `127.0.0.1:${PGTEST_PORT:-5107}`.
 - It is deleted afterwards.
 - To use an existing database instead, for example a CI service, set `DATABASE_URL`. The tests drop and recreate the schema in that database, so they refuse any database whose name does not contain `test`.
+
+## REST API
+
+```sh
+DATABASE_URL=postgres://postgres@127.0.0.1:5107/reservation DEMO_LOGIN=true \
+  npm -w @reservation/api run api:dev      # http://127.0.0.1:5106, contract at /openapi.json
+```
+
+| Variable       | Default                                       | Meaning                                                                                      |
+| -------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | required                                      | PostgreSQL to use.                                                                           |
+| `PORT`, `HOST` | `5106`, `127.0.0.1`                           | Where to listen.                                                                             |
+| `API_SECRET`   | random per start (required in production)     | HMAC key for session tokens, 32+ characters. Without it, sessions end when the API restarts. |
+| `DEMO_LOGIN`   | off                                           | `true` lets anyone sign in as a fixture user by handle. Refused when `NODE_ENV=production`.  |
+| `CORS_ORIGINS` | `http://127.0.0.1:5101,http://localhost:5101` | Browser origins allowed to call the API (the web app).                                       |
+
+The contract lives in `src/http/openapi.ts`. Request bodies, path and query values are validated against it (400 lists what is wrong); the tests check every response's status and body against it.
+
+| Operation                                             | Who                      | Notes                                                                                           |
+| ----------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `POST /auth/demo-login`                               | anyone (demo only)       | `{handle}` → `{token, expiresAt, user}`; send `Authorization: Bearer <token>` after that.       |
+| `GET /me`, `GET /providers`                           | signed in                |                                                                                                 |
+| `GET /providers/{id}/slots?from&to`                   | signed in                | `free`, `taken` or `past`; who holds a slot is not shown. At most 31 days.                      |
+| `GET /reservations`                                   | signed in                | Clients see their own; providers see those on their slots.                                      |
+| `POST /reservations`                                  | clients                  | `{slotId, idempotencyKey}` → 201 held for 30 minutes; same key again → 200 same one; 409 taken. |
+| `POST /reservations/{id}/confirm`, `cancel`           | the reservation's client | Others get 404. Repeats are safe. 409 when the hold ran out or the slot started.                |
+| `GET/POST /availability`, `DELETE /availability/{id}` | providers                | Own windows only; 15-minute boundaries, future, ≤16 h; 409 on overlap or when reserved.         |
+
+### Typed client
+
+```ts
+import { createReservationClient } from '@reservation/api/client';
+
+const api = createReservationClient('http://127.0.0.1:5106');
+const { data } = await api.POST('/auth/demo-login', {
+  body: { handle: 'client1' },
+});
+api.signIn(data!.token);
+const held = await api.POST('/reservations', {
+  body: { slotId, idempotencyKey: crypto.randomUUID() },
+});
+```
+
+`src/client/schema.ts` is generated from the contract: run `npm -w @reservation/api run api:types` after changing `openapi.ts` (a test fails while it is stale).
+
+Demo sign-in is not real authentication: it exists for the synthetic fixtures and local demos only.

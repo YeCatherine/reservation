@@ -1,0 +1,389 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Res,
+  UnprocessableEntityException,
+  UseGuards,
+  Body,
+  Header,
+} from '@nestjs/common';
+import { claimSlot } from '../reservations/claim';
+import { cancelReservation, confirmHold } from '../reservations/lifecycle';
+import { AuthGuard, CurrentUser, issueToken, requireRole } from './auth';
+import {
+  type ApiConfig,
+  type Clock,
+  CLOCK,
+  CONFIG,
+  POOL,
+  type Pool,
+  type User,
+  USER_COLUMNS,
+} from './context';
+import { document } from './openapi';
+import { INSTANT, parseBody, parseParam, UUID } from './validation';
+
+export const SLOT_MINUTES = 15;
+const DAY = 86_400_000;
+
+const pgCode = (error: unknown) => (error as { code?: string })?.code;
+
+@Controller()
+export class MetaController {
+  constructor(@Inject(POOL) private readonly pool: Pool) {}
+
+  @Get('health')
+  async health() {
+    await this.pool.query('SELECT 1');
+    return { status: 'ok' };
+  }
+
+  @Get('openapi.json')
+  @Header('Cache-Control', 'no-store')
+  openapi() {
+    return document;
+  }
+}
+
+@Controller()
+export class AuthController {
+  constructor(
+    @Inject(POOL) private readonly pool: Pool,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(CONFIG) private readonly config: ApiConfig
+  ) {}
+
+  @Post('auth/demo-login')
+  @HttpCode(200)
+  async demoLogin(@Body() body: unknown) {
+    const { handle } = parseBody<{ handle: string }>('DemoLogin', body);
+    if (!this.config.demoLogin)
+      throw new NotFoundException('Demo sign-in is off');
+    const { rows } = await this.pool.query<User>(
+      `SELECT ${USER_COLUMNS} FROM users WHERE handle = $1`,
+      [handle]
+    );
+    if (!rows[0]) throw new NotFoundException('No such demo user');
+    const { token, expiresAt } = issueToken(
+      this.config.secret,
+      rows[0].id,
+      this.clock.now()
+    );
+    return { token, expiresAt, user: rows[0] };
+  }
+
+  @Get('me')
+  @UseGuards(AuthGuard)
+  me(@CurrentUser() user: User) {
+    return user;
+  }
+}
+
+@Controller('providers')
+@UseGuards(AuthGuard)
+export class ProvidersController {
+  constructor(
+    @Inject(POOL) private readonly pool: Pool,
+    @Inject(CLOCK) private readonly clock: Clock
+  ) {}
+
+  @Get()
+  async list() {
+    const { rows } = await this.pool.query(
+      `SELECT ${USER_COLUMNS} FROM users WHERE role = 'provider' ORDER BY display_name`
+    );
+    return rows;
+  }
+
+  @Get(':providerId/slots')
+  async slots(
+    @Param('providerId') providerParam: string,
+    @Query('from') fromParam: unknown,
+    @Query('to') toParam: unknown
+  ) {
+    const providerId = parseParam('providerId', providerParam, UUID);
+    const from = new Date(parseParam('from', fromParam, INSTANT));
+    const to = new Date(parseParam('to', toParam, INSTANT));
+    if (!(to > from)) throw new BadRequestException(['to must be after from']);
+    if (to.getTime() - from.getTime() > 31 * DAY) {
+      throw new BadRequestException(['the range must be at most 31 days']);
+    }
+    const provider = await this.pool.query(
+      `SELECT 1 FROM users WHERE id = $1 AND role = 'provider'`,
+      [providerId]
+    );
+    if (provider.rowCount === 0)
+      throw new NotFoundException('No such provider');
+    const { rows } = await this.pool.query(
+      `SELECT s.id, s.provider_id AS "providerId", s.starts_at AS "startsAt", s.ends_at AS "endsAt",
+              CASE
+                WHEN s.starts_at <= $4 THEN 'past'
+                WHEN EXISTS (
+                  SELECT 1 FROM reservations r
+                  WHERE r.slot_id = s.id
+                    AND (r.status = 'confirmed' OR (r.status = 'held' AND r.hold_expires_at > $4))
+                ) THEN 'taken'
+                ELSE 'free'
+              END AS status
+       FROM slots s
+       WHERE s.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3
+       ORDER BY s.starts_at`,
+      [providerId, from, to, this.clock.now()]
+    );
+    return rows;
+  }
+}
+
+/** A reservation with its slot, as the API shows it; a hold past its time reads as expired. */
+const RESERVATION_VIEW = `
+  SELECT r.id, r.slot_id AS "slotId", s.provider_id AS "providerId", r.client_id AS "clientId",
+         CASE WHEN r.status = 'held' AND r.hold_expires_at <= $1 THEN 'expired' ELSE r.status END AS status,
+         r.hold_expires_at AS "holdExpiresAt", s.starts_at AS "startsAt", s.ends_at AS "endsAt"
+  FROM reservations r JOIN slots s ON s.id = r.slot_id`;
+
+@Controller('reservations')
+@UseGuards(AuthGuard)
+export class ReservationsController {
+  constructor(
+    @Inject(POOL) private readonly pool: Pool,
+    @Inject(CLOCK) private readonly clock: Clock
+  ) {}
+
+  private async view(id: string) {
+    const { rows } = await this.pool.query(
+      `${RESERVATION_VIEW} WHERE r.id = $2`,
+      [this.clock.now(), id]
+    );
+    return rows[0];
+  }
+
+  @Get()
+  async list(@CurrentUser() user: User) {
+    const owner = user.role === 'client' ? 'r.client_id' : 's.provider_id';
+    const { rows } = await this.pool.query(
+      `${RESERVATION_VIEW} WHERE ${owner} = $2 ORDER BY s.starts_at DESC`,
+      [this.clock.now(), user.id]
+    );
+    return rows;
+  }
+
+  @Post()
+  async hold(
+    @CurrentUser() user: User,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) response: { status(code: number): unknown }
+  ) {
+    requireRole(user, 'client');
+    const input = parseBody<{ slotId: string; idempotencyKey: string }>(
+      'NewReservation',
+      body
+    );
+    const db = await this.pool.connect();
+    let result;
+    try {
+      result = await claimSlot(
+        db,
+        { clientId: user.id, ...input },
+        { now: this.clock.now() }
+      );
+    } finally {
+      db.release();
+    }
+    switch (result.outcome) {
+      case 'held':
+      case 'replayed':
+        response.status(result.outcome === 'held' ? 201 : 200);
+        return this.view(result.reservation.id);
+      case 'taken':
+        throw new ConflictException('This slot is taken');
+      case 'past':
+        throw new UnprocessableEntityException('This slot has started');
+      case 'key-reused':
+        throw new UnprocessableEntityException(
+          'This idempotency key was used for another slot'
+        );
+      case 'not-found':
+        throw new NotFoundException('No such slot');
+    }
+  }
+
+  @Post(':reservationId/confirm')
+  @HttpCode(200)
+  async confirm(
+    @CurrentUser() user: User,
+    @Param('reservationId') idParam: string
+  ) {
+    const reservationId = parseParam('reservationId', idParam, UUID);
+    const db = await this.pool.connect();
+    let result;
+    try {
+      result = await confirmHold(
+        db,
+        { reservationId, clientId: user.id },
+        { now: this.clock.now() }
+      );
+    } finally {
+      db.release();
+    }
+    switch (result.outcome) {
+      case 'confirmed':
+      case 'already-confirmed':
+        return this.view(reservationId);
+      case 'expired':
+        throw new ConflictException('The hold ran out; choose the slot again');
+      case 'cancelled':
+        throw new ConflictException('This reservation was cancelled');
+      case 'not-found':
+        throw new NotFoundException('No such reservation');
+    }
+  }
+
+  @Post(':reservationId/cancel')
+  @HttpCode(200)
+  async cancel(
+    @CurrentUser() user: User,
+    @Param('reservationId') idParam: string
+  ) {
+    const reservationId = parseParam('reservationId', idParam, UUID);
+    const db = await this.pool.connect();
+    let result;
+    try {
+      result = await cancelReservation(
+        db,
+        { reservationId, clientId: user.id },
+        { now: this.clock.now() }
+      );
+    } finally {
+      db.release();
+    }
+    switch (result.outcome) {
+      case 'cancelled':
+      case 'already-cancelled':
+        return this.view(reservationId);
+      case 'started':
+        throw new ConflictException('This slot has started');
+      case 'expired':
+        throw new ConflictException('The hold already ran out');
+      case 'not-found':
+        throw new NotFoundException('No such reservation');
+    }
+  }
+}
+
+const AVAILABILITY_VIEW = `
+  SELECT a.id, a.provider_id AS "providerId", a.starts_at AS "startsAt", a.ends_at AS "endsAt",
+         a.timezone, (SELECT count(*)::int FROM slots s WHERE s.availability_id = a.id) AS "slotCount"
+  FROM availability a`;
+
+const isZone = (zone: string) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone.includes('/') || zone === 'UTC';
+  } catch {
+    return false;
+  }
+};
+
+@Controller('availability')
+@UseGuards(AuthGuard)
+export class AvailabilityController {
+  constructor(
+    @Inject(POOL) private readonly pool: Pool,
+    @Inject(CLOCK) private readonly clock: Clock
+  ) {}
+
+  @Get()
+  async list(@CurrentUser() user: User) {
+    requireRole(user, 'provider');
+    const { rows } = await this.pool.query(
+      `${AVAILABILITY_VIEW} WHERE a.provider_id = $1 ORDER BY a.starts_at`,
+      [user.id]
+    );
+    return rows;
+  }
+
+  @Post()
+  async publish(@CurrentUser() user: User, @Body() body: unknown) {
+    requireRole(user, 'provider');
+    const input = parseBody<{
+      startsAt: string;
+      endsAt: string;
+      timezone: string;
+    }>('NewAvailability', body);
+    const startsAt = new Date(input.startsAt);
+    const endsAt = new Date(input.endsAt);
+    const problems: string[] = [];
+    if (!isZone(input.timezone))
+      problems.push(
+        'timezone must be an IANA zone such as America/Los_Angeles'
+      );
+    if (!(endsAt > startsAt)) problems.push('endsAt must be after startsAt');
+    if (endsAt.getTime() - startsAt.getTime() > 16 * 3_600_000)
+      problems.push('a window is at most 16 hours');
+    if (startsAt <= this.clock.now())
+      problems.push('startsAt must be in the future');
+    const step = SLOT_MINUTES * 60_000;
+    if (startsAt.getTime() % step || endsAt.getTime() % step) {
+      problems.push(`times must be on ${SLOT_MINUTES}-minute boundaries`);
+    }
+    if (problems.length) throw new BadRequestException(problems);
+
+    const db = await this.pool.connect();
+    try {
+      await db.query('BEGIN');
+      const { rows } = await db.query<{ id: string }>(
+        `INSERT INTO availability (provider_id, starts_at, ends_at, timezone) VALUES ($1, $2, $3, $4) RETURNING id`,
+        [user.id, startsAt, endsAt, input.timezone]
+      );
+      await db.query(
+        `INSERT INTO slots (availability_id, provider_id, starts_at, ends_at)
+         SELECT $1, $2, g, g + make_interval(mins => $5)
+         FROM generate_series($3::timestamptz, $4::timestamptz - make_interval(mins => $5), make_interval(mins => $5)) AS g`,
+        [rows[0].id, user.id, startsAt, endsAt, SLOT_MINUTES]
+      );
+      await db.query('COMMIT');
+      return (
+        await this.pool.query(`${AVAILABILITY_VIEW} WHERE a.id = $1`, [
+          rows[0].id,
+        ])
+      ).rows[0];
+    } catch (error) {
+      await db.query('ROLLBACK');
+      if (pgCode(error) === '23P01')
+        throw new ConflictException('This overlaps one of your windows');
+      throw error;
+    } finally {
+      db.release();
+    }
+  }
+
+  @Delete(':availabilityId')
+  @HttpCode(204)
+  async withdraw(
+    @CurrentUser() user: User,
+    @Param('availabilityId') idParam: string
+  ) {
+    requireRole(user, 'provider');
+    const availabilityId = parseParam('availabilityId', idParam, UUID);
+    try {
+      const { rowCount } = await this.pool.query(
+        'DELETE FROM availability WHERE id = $1 AND provider_id = $2',
+        [availabilityId, user.id]
+      );
+      if (rowCount === 0) throw new NotFoundException('No such window');
+    } catch (error) {
+      if (pgCode(error) === '23503')
+        throw new ConflictException('Someone has reserved one of its slots');
+      throw error;
+    }
+  }
+}
