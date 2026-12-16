@@ -1,5 +1,5 @@
 /**
- * Writes dist/tokens.css, dist/tokens.json and dist/native/tokens.{js,d.ts}
+ * Writes dist/tokens.css (+ one tokens.<brand>.css per brand), dist/tokens.json and dist/native/tokens.{js,d.ts}
  * from the token sources in tokens/.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,6 +18,10 @@ mkdirSync(join(dist, 'native'), { recursive: true });
 
 const files: [string, string][] = [
   ['tokens.css', out.css],
+  ...Object.entries(out.cssByBrand).map(([brand, css]): [string, string] => [
+    `tokens.${brand}.css`,
+    css,
+  ]),
   ['tokens.json', out.json],
   ['native/tokens.js', out.nativeJs],
   ['native/tokens.d.ts', out.nativeDts],

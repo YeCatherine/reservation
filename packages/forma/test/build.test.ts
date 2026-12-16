@@ -70,6 +70,11 @@ describe('web bundle', () => {
       readFileSync(join(root, 'src/web/styles.css'), 'utf8')
     );
   });
+
+  it('writes styles.layer.css: the same rules inside @layer forma', () => {
+    const source = readFileSync(join(root, 'src/web/styles.css'), 'utf8');
+    expect(read('styles.layer.css')).toBe(`@layer forma {\n${source}}\n`);
+  });
 });
 
 describe('type declarations', () => {

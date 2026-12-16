@@ -20,7 +20,11 @@
       "require": "./dist/web/index.cjs"
     },
     "./styles.css": "./dist/styles.css",
+    "./styles.layer.css": "./dist/styles.layer.css",
     "./tokens.css": "./dist/tokens.css",
+    "./tokens.reservation.css": "./dist/tokens.reservation.css",
+    "./tokens.pokedex.css": "./dist/tokens.pokedex.css",
+    "./tokens.bookverse.css": "./dist/tokens.bookverse.css",
     "./tokens.json": "./dist/tokens.json",
     "./native": {
       "types": "./dist/types/src/native/index.d.ts",

@@ -48,6 +48,14 @@
   transition: background-color var(--forma-motion-duration-fast)
     var(--forma-motion-easing);
 }
+/* Resets such as Tailwind's preflight style [type='button'] with the same
+   specificity as .forma-button and, loaded after Forma, would erase the
+   fill. [class] (always present here) lifts the fill to (0,2,0) so file
+   order no longer matters; hover rules are more specific still. */
+.forma-button[class],
+.forma-icon-button[class] {
+  background: var(--_bg);
+}
 .forma-button {
   min-height: var(--forma-component-button-height-md);
   padding-inline: var(--forma-component-button-padding-x-md);

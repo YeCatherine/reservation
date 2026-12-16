@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
@@ -50,6 +50,12 @@ export default defineConfig({
           copyFileSync(
             resolve(__dirname, 'src/web/styles.css'),
             resolve(target, 'styles.css')
+          );
+          // The same rules in a cascade layer named "forma", for apps that
+          // order their CSS with @layer (e.g. Tailwind v4).
+          writeFileSync(
+            resolve(target, 'styles.layer.css'),
+            `@layer forma {\n${readFileSync(resolve(__dirname, 'src/web/styles.css'), 'utf8')}}\n`
           );
         },
       };
