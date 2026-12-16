@@ -115,6 +115,8 @@ export const ProviderContextProvider: React.FC<{ children: ReactNode }> = ({
   );
 };
 
+// The hook belongs with its context; fast refresh reloads this file fully.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useProvider = () => {
   const context = useContext(ProviderContext);
 

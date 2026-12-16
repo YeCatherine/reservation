@@ -10,7 +10,7 @@ import { Reservation } from '../../types';
 import { DATE_TIME_FORMAT_LONG, TIME_FORMAT_AM_PM } from '../../consts';
 import { prepareTimeSlotPeriod } from '../../utils/timeService';
 
-export const prepareSlotPeriodText = (slot: Reservation): string => {
+const prepareSlotPeriodText = (slot: Reservation): string => {
   const { preparedTimeSlotStart, preparedTimeSlotEnd } =
     prepareTimeSlotPeriod(slot);
   if (!preparedTimeSlotStart || !preparedTimeSlotEnd)
@@ -48,15 +48,8 @@ const styles = {
  */
 const SubmittedSchedules = React.memo(() => {
   const { availableSlots, setAvailableSlots, currentProvider } = useProvider();
-  console.log('availableSlots: ', availableSlots);
 
-  if (!availableSlots || Object.keys(availableSlots).length === 0) {
-    return null;
-  }
-
-  /**
-   * Handle delete availability.
-   */
+  // Hooks run before any early return, so their order never changes.
   const handleDelete = useCallback(
     async (date: string | Date) => {
       try {
@@ -71,6 +64,10 @@ const SubmittedSchedules = React.memo(() => {
     },
     [currentProvider, setAvailableSlots]
   );
+
+  if (!availableSlots || Object.keys(availableSlots).length === 0) {
+    return null;
+  }
 
   return (
     <Card>
