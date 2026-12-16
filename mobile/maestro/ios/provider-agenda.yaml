@@ -1,0 +1,4 @@
+# Expo Go on the iOS simulator; steps in ../steps/provider-agenda.yaml.
+appId: host.exp.Exponent
+---
+- runFlow: ../steps/provider-agenda.yaml

@@ -1,0 +1,35 @@
+# A provider sees this week's opening hours and visits by day.
+#   run through maestro/ios/ or maestro/android/ (the app id differs).
+# Needs Provider A open 10:00-11:00 Pacific on DAY (this week).
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - clearKeychain
+- stopApp
+# Android sometimes drops a link sent while Expo Go is still stopping, so
+# open it again until the app is on screen. Without Expo Go's floating
+# dev-menu button, which covers the header.
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: ${APP_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      - extendedWaitUntil:
+          visible: 'Continue as Client One|Sign out'
+          timeout: 20000
+# A session kept from an earlier run (Android keeps it in Expo Go's storage).
+- runFlow:
+    when:
+      visible: 'Sign out'
+    commands:
+      - tapOn: 'Sign out'
+      - extendedWaitUntil:
+          visible: 'Continue as Client One'
+          timeout: 15000
+- tapOn: 'Continue as Provider A'
+- assertVisible: 'This week'
+- assertVisible: 'Signed in as Provider A'
+- assertVisible: ${DAY}
+- assertVisible: '10:00 AM – 11:00 AM · Open for booking'
