@@ -26,7 +26,7 @@ providers and clients.
 
 ### Runtime
 
-- **Node.js 18.18.2** (pinned in `.nvmrc`) with the bundled **npm 9.8.1**. With nvm: `nvm install && nvm use`.
+- **Node.js 24.14.1** (pinned in `.nvmrc`) with its bundled npm. With nvm: `nvm install && nvm use`.
 - `package-lock.json` is the source of truth; install with `npm ci` (no `--legacy-peer-deps` needed).
 - `npm ci` runs `prepare` → `husky`, which points Git hooks at `.husky/`. Set `HUSKY=0` to skip hook installation
   (for example in CI or throwaway checkouts).
@@ -48,9 +48,9 @@ providers and clients.
 | Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)     |
 | Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                     |
 
-**Known failing (inherited, being fixed):** `npm run build` stops at the `tsc` step (90 type errors in `src/`) and
-`npm run lint` reports 4 errors. `npx vite build` produces a working bundle in the meantime. New code must not add to
-either count.
+**Known failing (inherited, being fixed):** `npm run build` stops at the `tsc` step (79 type errors in `src/`, all
+inherited from `main`; `scripts/typecheck-ratchet.mjs` fails if the count grows). `npx vite build` produces a working
+bundle in the meantime. Lint is clean.
 
 The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
 `VITE_USE_MOCK_API=true`, which the committed `.env` sets because there is no real backend yet; Mirage is then loaded
@@ -60,6 +60,20 @@ as a separate chunk. Building with `VITE_USE_MOCK_API=false` drops it entirely, 
 End-to-end tests live in `tests/`. They log in through the UI, freeze the browser clock to a fixed date in
 `America/Los_Angeles` (see `tests/fixtures.ts`) and write failure screenshots and traces to `test-results/`. Run
 `npx playwright install chromium` once per machine. Set `E2E_BASE_URL` to test an already running server.
+
+## Local demo
+
+Everything runs on this machine; nothing is deployed.
+
+1. `nvm use && npm ci`
+2. Web app on the mock API: `npm run dev`, open <http://localhost:5173/login> and sign in with the accounts below.
+3. Real API and database (needs PostgreSQL 16 binaries on `PATH`): `bash scripts/smoke.sh` creates a throwaway
+   database, loads the fixtures, starts the API, books, retries, confirms and cancels a slot through it, then serves the
+   production web build and stops everything. To keep the API running instead, see
+   [packages/api/README.md](packages/api/README.md#rest-api).
+
+Decisions behind the design are in [docs/adr](docs/adr/README.md); how to undo a release is in
+[docs/rollback.md](docs/rollback.md).
 
 ## How to Run the App
 
