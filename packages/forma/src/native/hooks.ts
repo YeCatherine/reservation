@@ -40,3 +40,13 @@ export function useReducedMotion(): boolean {
 /** Accessible hint for a control: the error wins over the hint. */
 export const fieldHint = (hint?: string, error?: string) =>
   error ? `Error: ${error}` : hint;
+
+/**
+ * Speaks `message` when it appears or changes (iOS VoiceOver has no live
+ * regions; Android also gets accessibilityLiveRegion on the element).
+ */
+export function useAnnounce(message: string | undefined | false): void {
+  useEffect(() => {
+    if (message) AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
+}

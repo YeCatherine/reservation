@@ -4,6 +4,9 @@ module.exports = {
   preset: 'react-native',
   rootDir: __dirname,
   testMatch: ['<rootDir>/test/native/**/*.test.{ts,tsx}'],
+  // The preset's AccessibilityInfo methods are shared jest.fn()s: clear
+  // their call history between tests.
+  clearMocks: true,
   setupFilesAfterEnv: ['<rootDir>/test/native/setup.ts'],
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': [

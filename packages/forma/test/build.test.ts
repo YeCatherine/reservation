@@ -21,6 +21,12 @@ beforeAll(async () => {
     logLevel: 'silent',
     build: { outDir: join(out, 'web'), emptyOutDir: true },
   });
+  await build({
+    configFile: join(root, 'vite.native.config.ts'),
+    root,
+    logLevel: 'silent',
+    build: { outDir: join(out, 'native'), emptyOutDir: true },
+  });
   execFileSync(
     process.execPath,
     [
@@ -74,5 +80,50 @@ describe('type declarations', () => {
       readFileSync(f, 'utf8').includes('jsx-runtime')
     );
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('native bundle (@forma/ui/native)', () => {
+  const nativeBundles = ['index.js', 'index.cjs'];
+
+  it.each(nativeBundles)(
+    '%s imports only react, react/jsx-runtime and react-native',
+    (file) => {
+      const source = read('native', file);
+      const specifiers = [
+        ...source.matchAll(/(?:\bfrom\s+|require\()\s*["']([^"'$]+)["']/g),
+      ].map((m) => m[1]);
+      expect(new Set(specifiers)).toEqual(
+        new Set(['react', 'react/jsx-runtime', 'react-native'])
+      );
+    }
+  );
+
+  it.each(nativeBundles)('%s uses no DOM globals', (file) => {
+    expect(read('native', file)).not.toMatch(/\b(document|window|navigator)\./);
+  });
+
+  it('package.json maps ./native to the bundles and declarations', () => {
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    expect(pkg.exports['./native']).toEqual({
+      types: './dist/types/src/native/index.d.ts',
+      'react-native': './dist/native/index.js',
+      import: './dist/native/index.js',
+      require: './dist/native/index.cjs',
+    });
+    expect(pkg.peerDependenciesMeta['react-native'].optional).toBe(true);
+  });
+
+  it('declarations exist for the native entry', () => {
+    const index = read('types', 'src', 'native', 'index.d.ts');
+    for (const name of [
+      'FormaProvider',
+      'Button',
+      'Dialog',
+      'ToastProvider',
+      'useToast',
+    ]) {
+      expect(index).toContain(name);
+    }
   });
 });

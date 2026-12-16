@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { View } from 'react-native';
 import { useFormaTheme } from './context';
+import { useAnnounce } from './hooks';
 import { FormaText } from './Text';
 
 export interface FieldProps {
@@ -25,6 +26,7 @@ export function Field({
 }: FieldProps): ReactElement {
   const { theme } = useFormaTheme();
   const t = theme.component.input;
+  useAnnounce(error);
   return (
     <View style={{ gap: theme.space['1'] }}>
       <FormaText

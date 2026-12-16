@@ -8,5 +8,5 @@
     "rootDir": ".",
     "types": []
   },
-  "include": ["src/web", "src/contracts", "tokens/semantic.ts", "tokens/primitive.ts"]
+  "include": ["src/web", "src/native", "src/contracts", "tokens/semantic.ts", "tokens/primitive.ts"]
 }

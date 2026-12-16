@@ -126,8 +126,9 @@ export function IconButton({
       onPress={onPress}
       hitSlop={hitSlopFor(ib.minTarget, box, box)}
       style={({ pressed }) => ({
-        width: box,
-        height: box,
+        // Minimums, not fixed sizes: a text glyph icon grows with font size.
+        minWidth: box,
+        minHeight: box,
         borderRadius: ib.radius,
         borderWidth: 1,
         borderColor: colors.border,
