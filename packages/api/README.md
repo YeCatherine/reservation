@@ -20,11 +20,20 @@ Set `DATABASE_URL` first, for example `postgres://postgres@127.0.0.1:5107/reserv
 ```sh
 npm -w @reservation/api run db:status     # applied / pending per migration
 npm -w @reservation/api run db:migrate    # apply pending migrations
-npm -w @reservation/api run db:rollback   # revert the latest one (or: -- 3, -- all)
-npm -w @reservation/api run db:seed       # replace all data with the fixtures
-npm -w @reservation/api run db:reset      # revert all, migrate, seed
+npm -w @reservation/api run db:rollback -- --yes-reset=reservation       # revert the latest one (or: -- 3 …, -- all …)
+npm -w @reservation/api run db:seed -- --yes-reset=reservation           # replace all data with the fixtures
+npm -w @reservation/api run db:reset -- --yes-reset=reservation          # revert all, migrate, seed
 npm -w @reservation/api test              # integration tests (see below)
 ```
+
+`db:rollback`, `db:seed` and `db:reset` delete data, so they refuse to run (exit 2, nothing changed) unless:
+
+- `--yes-reset=<database>` names the database `DATABASE_URL` points at;
+- the host is `localhost`, `127.0.0.1`, `::1` or a unix socket;
+- the database is `reservation`, `reservation_dev` or `reservation_test`;
+- `NODE_ENV` is not `production`.
+
+These are checked before connecting, and the database name and server address are checked again on the open connection. A remote server behind an SSH tunnel also answers on `127.0.0.1`, so the database allow-list and the explicit name are the real safeguards.
 
 ## Migrations
 
