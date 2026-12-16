@@ -34,7 +34,7 @@ Without `mode` the theme follows `prefers-color-scheme`.
 ```tsx
 import { Button, FormaProvider } from '@forma/ui/native';
 
-// platform defaults to Platform.OS: ios or android, anything else uses web targets.
+// platform defaults to Platform.OS (macos → iOS targets, windows → web targets).
 <FormaProvider brand="pokedex">
   <Button onPress={save}>Save</Button>
 </FormaProvider>;
@@ -49,7 +49,7 @@ import { Button, FormaProvider } from '@forma/ui/native';
 - Touch areas reach 44pt on iOS and 48dp on Android. `Input`, `Select`, `Tabs` and `Chip` are at least that tall themselves (a chip draws its pill smaller inside a full-height target, and its remove button is a separate square). `Button` and `IconButton` may be drawn smaller and use `hitSlop` for the difference: touches outside the parent view never arrive, so leave that much space around them inside their parent.
 - Without `mode`, the brand's default mode is used. `OfflineBanner` cannot detect connectivity on native, so pass `online` yourself, for example from `@react-native-community/netinfo`.
 
-**React Native tokens:** `getTheme(brand, mode?, platform?)` from `@forma/ui/native/tokens`. Pass `Platform.OS` so minimum targets resolve to 44 (iOS), 48 (Android) or 44 (web); without a platform the strictest value (48) is used.
+**React Native tokens:** `getTheme(brand, mode?, platform?)` from `@forma/ui/native/tokens`. Pass `Platform.OS` so minimum targets resolve to 44 (iOS), 48 (Android) or 44 (web); `macos` uses the iOS value and `windows` the web value, and any other value throws. Without a platform the strictest value (48) is used.
 
 ## Entry points
 

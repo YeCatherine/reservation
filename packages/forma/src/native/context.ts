@@ -4,6 +4,7 @@ import { defaultMode } from '../../tokens/semantic';
 import type { Brand, Mode } from '../contracts';
 import {
   getNativeTheme,
+  toNativePlatform,
   type FormaNativeTheme,
   type NativePlatform,
 } from './theme';
@@ -20,7 +21,7 @@ export const FormaNativeContext = createContext<FormaNativeContextValue | null>(
 );
 
 export const currentPlatform = (): NativePlatform =>
-  Platform.OS === 'android' || Platform.OS === 'ios' ? Platform.OS : 'web';
+  toNativePlatform(Platform.OS);
 
 const fallback = new Map<NativePlatform, FormaNativeContextValue>();
 

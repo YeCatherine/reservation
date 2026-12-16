@@ -108,11 +108,12 @@ describe('token outputs agree', () => {
         'const m: number = t.component.button.minTarget;',
         'const raw: number = tokens.pokedex.dark.component.button.minTarget.ios;',
         '// @ts-expect-error unknown platform is rejected',
-        "getTheme('pokedex', 'dark', 'windows');",
+        "getTheme('pokedex', 'dark', 'tvos');",
+        "const w: number = getTheme('pokedex', 'dark', 'windows').target.web;",
         'const c: string = tokens.bookverse.light.color.accent;',
         '// @ts-expect-error unknown brand is rejected',
         "getTheme('other');",
-        'export { n, c, m, raw };',
+        'export { n, c, m, raw, w };',
       ].join('\n')
     );
     const program = ts.createProgram([usage], {
@@ -269,7 +270,7 @@ describe('native minimum targets per platform (contract: iOS 44, Android 48, web
 
   it('rejects an unknown platform', async () => {
     const native = await out.importNative();
-    expect(() => native.getTheme('pokedex', 'dark', 'windows')).toThrow(
+    expect(() => native.getTheme('pokedex', 'dark', 'tvos')).toThrow(
       /Unknown platform/
     );
   });

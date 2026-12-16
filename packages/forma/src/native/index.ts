@@ -4,6 +4,8 @@ export {
   getNativeTheme,
   type FormaNativeTheme,
   type NativePlatform,
+  type PlatformOS,
+  toNativePlatform,
 } from './theme';
 export { hitSlopFor } from './target';
 export { FormaText, type FormaTextProps, type FormaTextVariant } from './Text';

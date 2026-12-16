@@ -204,6 +204,25 @@ export const nativePlatforms = ['web', 'ios', 'android'] as const;
 export type NativePlatform = (typeof nativePlatforms)[number];
 
 /**
+ * Platform.OS values without targets of their own: macOS follows Apple's
+ * 44pt, Windows the web's 44px.
+ */
+export const platformAliases = { macos: 'ios', windows: 'web' } as const;
+/** Anything Platform.OS can be. */
+export type PlatformOS = NativePlatform | keyof typeof platformAliases;
+
+/** The platform whose targets apply to a Platform.OS value. */
+export function toNativePlatform(os: PlatformOS): NativePlatform;
+export function toNativePlatform(
+  os: PlatformOS | undefined
+): NativePlatform | undefined;
+export function toNativePlatform(os: PlatformOS | undefined) {
+  return os === undefined
+    ? undefined
+    : (platformAliases as Record<string, NativePlatform>)[os] ?? os;
+}
+
+/**
  * Tokens that reference the web target stand for "this platform's minimum
  * target". Native output carries all three values for them and getTheme
  * picks one, so Android gets 48dp instead of the web's 44px.
@@ -237,8 +256,9 @@ function withPlatformTargets(tokens: ResolvedToken[]): Nested {
  */
 export function resolveNativeTheme(
   tokens: ResolvedToken[],
-  platform?: NativePlatform
+  os?: PlatformOS
 ): Nested {
+  const platform = toNativePlatform(os);
   const nested = withPlatformTargets(tokens);
   for (const path of platformTargetPaths(tokens)) {
     const segments = path.split('.');
@@ -289,6 +309,7 @@ export function compileNative(
     `export const brands = ${JSON.stringify(brands)};`,
     `export const modes = ${JSON.stringify(modes)};`,
     `export const platforms = ${JSON.stringify(nativePlatforms)};`,
+    `export const platformAliases = Object.freeze(${JSON.stringify(platformAliases)});`,
     `export const defaultMode = ${JSON.stringify(defaultMode, null, 2)};`,
     '/** Raw themes; minimum targets hold { web, ios, android }. */',
     `export const tokens = ${JSON.stringify(nested, null, 2)};`,
@@ -308,7 +329,10 @@ export function compileNative(
     '  const theme = tokens[brand] && tokens[brand][mode];',
     '  if (!theme) throw new Error(`Unknown Forma theme ${brand}/${mode}`);',
     '  if (platform !== undefined && !platforms.includes(platform)) {',
-    '    throw new Error(`Unknown platform ${platform}`);',
+    '    if (!(platform in platformAliases)) {',
+    '      throw new Error(`Unknown platform ${platform}`);',
+    '    }',
+    '    platform = platformAliases[platform];',
     '  }',
     '  const key = `${brand}/${mode}/${platform}`;',
     '  if (cache.has(key)) return cache.get(key);',
@@ -331,6 +355,15 @@ export function compileNative(
     `export type Brand = ${brands.map((b) => `'${b}'`).join(' | ')};`,
     `export type Mode = ${modes.map((m) => `'${m}'`).join(' | ')};`,
     `export type Platform = ${nativePlatforms.map((p) => `'${p}'`).join(' | ')};`,
+    `/** Platform.OS values mapped to a platform's targets: ${Object.entries(
+      platformAliases
+    )
+      .map(([k, v]) => `${k} → ${v}`)
+      .join(', ')}. */`,
+    `export type PlatformAlias = ${Object.keys(platformAliases)
+      .map((p) => `'${p}'`)
+      .join(' | ')};`,
+    `export declare const platformAliases: Readonly<Record<PlatformAlias, Platform>>;`,
     '/** A theme with every minimum target resolved for one platform. */',
     `export interface FormaNativeTheme ${typeOf(nest(themes.reservation.light))}`,
     '/** A raw theme: minimum targets hold one value per platform. */',
@@ -341,7 +374,7 @@ export function compileNative(
     'export declare const platforms: readonly Platform[];',
     'export declare const defaultMode: Readonly<Record<Brand, Mode>>;',
     'export declare const tokens: Readonly<Record<Brand, Readonly<Record<Mode, FormaNativeRawTheme>>>>;',
-    'export declare function getTheme(brand: Brand, mode?: Mode, platform?: Platform): FormaNativeTheme;',
+    'export declare function getTheme(brand: Brand, mode?: Mode, platform?: Platform | PlatformAlias): FormaNativeTheme;',
     '',
   ].join('\n');
 

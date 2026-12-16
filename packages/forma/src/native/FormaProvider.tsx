@@ -2,11 +2,14 @@ import { useMemo, type ReactElement } from 'react';
 import { defaultMode } from '../../tokens/semantic';
 import type { FormaProviderProps } from '../contracts';
 import { currentPlatform, FormaNativeContext } from './context';
-import { getNativeTheme, type NativePlatform } from './theme';
+import { getNativeTheme, toNativePlatform, type PlatformOS } from './theme';
 
 export interface NativeFormaProviderProps extends FormaProviderProps {
-  /** Defaults to Platform.OS; picks 44pt (iOS), 48dp (Android) targets. */
-  platform?: NativePlatform;
+  /**
+   * Defaults to Platform.OS. Picks 44pt (iOS, macOS) or 48dp (Android)
+   * targets; windows and web use 44px.
+   */
+  platform?: PlatformOS;
 }
 
 /**
@@ -20,7 +23,9 @@ export function FormaProvider({
   children,
 }: NativeFormaProviderProps): ReactElement {
   const resolvedMode = mode ?? defaultMode[brand];
-  const resolvedPlatform = platform ?? currentPlatform();
+  const resolvedPlatform = platform
+    ? toNativePlatform(platform)
+    : currentPlatform();
   const value = useMemo(
     () => ({
       brand,

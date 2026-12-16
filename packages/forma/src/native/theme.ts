@@ -1,9 +1,14 @@
 import { defaultMode, type Brand, type Mode } from '../../tokens/semantic';
-import { resolveNativeTheme } from '../tokens/compile';
+import {
+  resolveNativeTheme,
+  toNativePlatform,
+  type PlatformOS,
+} from '../tokens/compile';
 import { resolveTheme } from '../tokens/theme';
 import type { FormaNativeTheme, NativePlatform } from './theme.generated';
 
-export type { FormaNativeTheme, NativePlatform };
+export type { FormaNativeTheme, NativePlatform, PlatformOS };
+export { toNativePlatform };
 
 const cache = new Map<string, FormaNativeTheme>();
 
@@ -14,8 +19,9 @@ const cache = new Map<string, FormaNativeTheme>();
 export function getNativeTheme(
   brand: Brand,
   mode: Mode = defaultMode[brand],
-  platform?: NativePlatform
+  os?: PlatformOS
 ): FormaNativeTheme {
+  const platform = toNativePlatform(os);
   const key = `${brand}/${mode}/${platform}`;
   let theme = cache.get(key);
   if (!theme) {

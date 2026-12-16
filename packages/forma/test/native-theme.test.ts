@@ -8,11 +8,13 @@ import { buildOutputs } from './helpers';
 const out = buildOutputs();
 const combos = brands.flatMap((brand) =>
   modes.flatMap((mode) =>
-    (['web', 'ios', 'android', undefined] as const).map((platform) => ({
-      brand,
-      mode,
-      platform,
-    }))
+    (['web', 'ios', 'android', 'macos', 'windows', undefined] as const).map(
+      (platform) => ({
+        brand,
+        mode,
+        platform,
+      })
+    )
   )
 );
 
@@ -26,6 +28,21 @@ describe('native components use the published native tokens', () => {
       );
     }
   );
+
+  it('maps Platform.OS values without their own targets: macos→ios, windows→web', async () => {
+    const native = await out.importNative();
+    for (const get of [getNativeTheme, native.getTheme]) {
+      expect(get('reservation', 'light', 'macos')).toEqual(
+        get('reservation', 'light', 'ios')
+      );
+      expect(get('reservation', 'light', 'windows')).toEqual(
+        get('reservation', 'light', 'web')
+      );
+    }
+    expect(() => native.getTheme('reservation', 'light', 'tvos')).toThrow(
+      /Unknown platform tvos/
+    );
+  });
 
   it('defaults to the brand default mode like getTheme', async () => {
     const native = await out.importNative();
