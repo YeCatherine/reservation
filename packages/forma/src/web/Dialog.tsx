@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { DialogProps } from '../contracts';
 import { themeAttributes, useForma } from './context';
@@ -8,6 +8,7 @@ import { useFormaId } from './useFormaId';
 /**
  * Modal dialog or bottom sheet. Traps Tab inside, closes on Escape or an
  * overlay click, and returns focus to the element that opened it.
+ * The portal renders after mount, so server rendering emits nothing.
  */
 export function Dialog({
   open,
@@ -20,20 +21,34 @@ export function Dialog({
   const id = useFormaId();
   const theme = useForma();
   const panelRef = useRef<HTMLDivElement>(null);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const returnFocusRef = useRef<Element | null>(null);
+  const wasOpenRef = useRef(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  // Remember the opener while rendering the opening frame: by the time
+  // effects run, autoFocus inside the dialog has already moved focus.
+  if (open && !wasOpenRef.current && typeof document !== 'undefined') {
+    returnFocusRef.current = document.activeElement;
+  }
+  wasOpenRef.current = open;
 
   useEffect(() => {
-    if (!open) return;
-    returnFocusRef.current = document.activeElement as HTMLElement | null;
+    if (!open || !mounted) return;
     const panel = panelRef.current;
-    if (panel) (focusableWithin(panel)[0] ?? panel).focus();
+    if (panel && !panel.contains(document.activeElement)) {
+      (focusableWithin(panel)[0] ?? panel).focus();
+    }
     return () => {
       const target = returnFocusRef.current;
-      if (target && document.contains(target)) target.focus();
+      if (target instanceof HTMLElement && document.contains(target)) {
+        target.focus();
+      }
     };
-  }, [open]);
+  }, [open, mounted]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
@@ -49,10 +64,14 @@ export function Dialog({
     }
     const first = items[0];
     const last = items[items.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const active = document.activeElement;
+    const inside = items.includes(active as HTMLElement);
+    // Wrap at the ends, and pull focus back in from anywhere else (the
+    // panel itself, or an element the focusable query does not list).
+    if (event.shiftKey && (!inside || active === first)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && (!inside || active === last)) {
       event.preventDefault();
       first.focus();
     }
@@ -64,7 +83,11 @@ export function Dialog({
         className="forma-overlay"
         data-variant={variant}
         onMouseDown={(event) => {
-          if (event.target === event.currentTarget) onOpenChange(false);
+          if (event.target !== event.currentTarget) return;
+          // Without this the browser moves focus to <body> after the
+          // dialog has already returned it to the opener.
+          event.preventDefault();
+          onOpenChange(false);
         }}
       >
         <div

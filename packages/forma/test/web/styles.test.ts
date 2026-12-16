@@ -164,3 +164,29 @@ describe('React 17 compatibility', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('review fixes in CSS', () => {
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  it('removes the outline only when :focus-visible is supported and not matched (review 12)', () => {
+    expect(body).not.toMatch(/\.forma-focusable:focus\s*\{/);
+    expect(body).toMatch(
+      /\.forma-focusable:focus:not\(:focus-visible\)\s*\{\s*outline:\s*none/
+    );
+  });
+
+  it('dialogs and toasts stack above app chrome with z-index tokens (review 3)', () => {
+    expect(body).toMatch(
+      /\.forma-overlay\s*\{[^}]*z-index:\s*var\(--forma-component-dialog-z-index\)/
+    );
+    expect(body).toMatch(
+      /\.forma-toast-region\s*\{[^}]*z-index:\s*var\(--forma-component-toast-z-index\)/
+    );
+    const z = (name: string) =>
+      Number(new RegExp(`${name}:\\s*(\\d+)`).exec(tokensCss)?.[1]);
+    // Above MUI's app bar (1100) and drawer/modal (1200/1300); toasts above dialogs.
+    expect(z('--forma-component-dialog-z-index')).toBeGreaterThan(1300);
+    expect(z('--forma-component-toast-z-index')).toBeGreaterThan(
+      z('--forma-component-dialog-z-index')
+    );
+  });
+});

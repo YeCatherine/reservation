@@ -127,6 +127,8 @@ export const component = {
     bg: ref('color.surfaceRaised'),
     overlay: ref('color.overlay'),
     shadow: ref('elevation.3'),
+    // Above common app chrome (MUI app bar 1100, drawer 1200, modal 1300).
+    zIndex: 1400,
   },
   sheet: {
     padding: ref('space.4'),
@@ -145,6 +147,7 @@ export const component = {
     fg: ref('color.text'),
     border: ref('color.border'),
     shadow: ref('elevation.2'),
+    zIndex: 1500,
   },
   progress: {
     height: px(8),

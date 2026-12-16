@@ -33,8 +33,10 @@ export function Button({
       // A loading button stays focusable so focus is not lost mid-action.
       aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
-      onClick={() => {
-        if (!loading) onPress?.();
+      onClick={(event) => {
+        // Also stops a loading submit button from submitting again.
+        if (loading) event.preventDefault();
+        else onPress?.();
       }}
     >
       {loading ? (

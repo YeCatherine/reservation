@@ -18,7 +18,7 @@
 }
 
 /* Visible focus: 2px ring with 2px offset, keyboard focus only. */
-.forma-focusable:focus {
+.forma-focusable:focus:not(:focus-visible) {
   outline: none;
 }
 .forma-focusable:focus-visible {
@@ -315,6 +315,7 @@ button.forma-chip-main::after,
   display: grid;
   place-items: center;
   padding: var(--forma-space-4);
+  z-index: var(--forma-component-dialog-z-index);
   background: var(--forma-component-dialog-overlay);
   animation: forma-fade var(--forma-motion-duration) var(--forma-motion-easing);
 }
@@ -375,7 +376,7 @@ button.forma-chip-main::after,
 .forma-toast-region {
   position: fixed;
   inset: auto var(--forma-space-4) var(--forma-space-4) auto;
-  z-index: 1000;
+  z-index: var(--forma-component-toast-z-index);
   display: grid;
   gap: var(--forma-space-2);
 }

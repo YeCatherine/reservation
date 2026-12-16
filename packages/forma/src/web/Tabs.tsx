@@ -16,9 +16,14 @@ export function Tabs({
   children,
 }: TabsProps) {
   const baseId = useFormaId();
-  const firstEnabled = items.find((item) => !item.disabled)?.id ?? '';
-  const [internal, setInternal] = useState(defaultValue ?? firstEnabled);
-  const selected = value ?? internal;
+  const enabled = items.filter((item) => !item.disabled);
+  const [internal, setInternal] = useState(defaultValue);
+  const requested = value ?? internal;
+  // Items may arrive later or the chosen tab may become disabled: fall back
+  // to the first enabled tab so the list always has one Tab stop.
+  const selected = enabled.some((item) => item.id === requested)
+    ? (requested as string)
+    : enabled[0]?.id ?? '';
   const refs = useRef(new Map<string, HTMLButtonElement>());
 
   const select = (id: string) => {
@@ -26,8 +31,6 @@ export function Tabs({
     onValueChange?.(id);
     refs.current.get(id)?.focus();
   };
-
-  const enabled = items.filter((item) => !item.disabled);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const index = enabled.findIndex((item) => item.id === selected);
