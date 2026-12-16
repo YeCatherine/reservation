@@ -190,3 +190,11 @@ describe('review fixes in CSS', () => {
     );
   });
 });
+
+describe('portable values', () => {
+  it('uses flex-start/flex-end, not start/end, for flex alignment (autoprefixer warns)', () => {
+    expect(css).not.toMatch(
+      /(align-items|align-self|justify-content):\s*(start|end)\b/
+    );
+  });
+});

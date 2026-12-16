@@ -402,7 +402,7 @@ button.forma-chip-main::after,
 }
 .forma-toast {
   display: flex;
-  align-items: start;
+  align-items: flex-start;
   gap: var(--forma-space-3);
   min-width: var(--forma-component-toast-min-width);
   max-width: var(--forma-component-toast-max-width);
