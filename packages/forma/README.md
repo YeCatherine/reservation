@@ -1,16 +1,17 @@
 # @forma/ui
 
-The Forma design system: design tokens and accessible React primitives shared by the reservation, pokedex and bookverse apps. The packaged files are built from `tokens/` and `src/`. Component props shared by web and native are defined in `src/contracts`.
+Forma design tokens and accessible React primitives shared by the reservation, pokedex and bookverse apps. Built from `tokens/` and `src/`; component props shared by web and native live in `src/contracts`.
 
 ## Install (vendored tarball)
 
+Copy the tarball **and** its `.sha256` file into `vendor/`, verify, then install:
+
 ```sh
-cp forma-ui-0.1.0.tgz vendor/
-npm install ./vendor/forma-ui-0.1.0.tgz   # writes "file:vendor/forma-ui-0.1.0.tgz"
-shasum -a 256 -c vendor/forma-ui-0.1.0.tgz.sha256
+(cd vendor && shasum -a 256 -c forma-ui-0.1.1.tgz.sha256) \
+  && npm install ./vendor/forma-ui-0.1.1.tgz   # records "file:vendor/forma-ui-0.1.1.tgz"
 ```
 
-Peer dependencies are `react` and `react-dom` version 17 or later.
+Peer dependencies: `react` and `react-dom` >= 17 (tested with 17, 18 and 19).
 
 ## Use
 
@@ -24,26 +25,29 @@ import { Button, FormaProvider } from '@forma/ui';
 </FormaProvider>;
 ```
 
-If you leave out `mode`, the theme follows `prefers-color-scheme`. Tokens are also available as:
+Without `mode` the theme follows `prefers-color-scheme`.
 
-- `@forma/ui/tokens.json`, a flat list;
-- `@forma/ui/native/tokens`, a typed React Native module.
+**Next.js App Router:** the web bundle starts with `"use client"`, so Server Components (for example `app/layout.tsx`) can import and render `FormaProvider` and the components directly. Import the two CSS files in the root layout.
+
+**React Native tokens:** `getTheme(brand, mode?, platform?)` from `@forma/ui/native/tokens`. Pass `Platform.OS` so minimum targets resolve to 44 (iOS), 48 (Android) or 44 (web); without a platform the strictest value (48) is used.
 
 ## Entry points
 
-| Import                 | File                                                                                                                                                    |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@forma/ui`            | `dist/web/index.js` (ESM) or `dist/web/index.cjs` (CJS), types in `dist/types`                                                                          |
-| `@forma/ui/styles.css` | component styles; they read only `--forma-*` variables                                                                                                  |
-| `@forma/ui/tokens.css` | the token variables for each brand and mode                                                                                                             |
-| `@forma/ui/dist/*`     | the same files by path. Use this with resolvers that ignore `exports`, such as Jest 27 (CRA 5) and older Metro: for example `@forma/ui/dist/styles.css` |
+| Import                    | File                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `@forma/ui`               | `dist/web/index.js` (ESM) / `dist/web/index.cjs` (CJS), types in `dist/types`      |
+| `@forma/ui/styles.css`    | component styles, reading only `--forma-*` variables                               |
+| `@forma/ui/tokens.css`    | token variables per brand and mode                                                 |
+| `@forma/ui/tokens.json`   | flat token values                                                                  |
+| `@forma/ui/native/tokens` | typed React Native token module                                                    |
+| `@forma/ui/dist/*`        | the same files by path, for resolvers that ignore `exports` (Jest 27, older Metro) |
 
-The JavaScript is one bundled file per format and uses classic JSX (`React.createElement`). This means it needs no `react/jsx-runtime` subpath and no fully specified relative imports, so React 17 and webpack 5 resolve it.
+The JavaScript is one bundled file per format with classic JSX (`React.createElement`): no `react/jsx-runtime` subpath and no relative imports, so React 17 and webpack 5 resolve it. Type declarations use `React.ReactElement`, which every `@types/react` from 17 to 19 has.
 
 ## Develop
 
 ```sh
-npm -w @forma/ui run build   # tokens + web bundle + .d.ts
-npm -w @forma/ui test        # tokens, contrast, components (axe, keyboard)
-npm -w @forma/ui pack        # runs the build first (prepack)
+npm -w @forma/ui run build                      # tokens + web bundle + .d.ts
+npm -w @forma/ui test                           # tokens, contrast, components, build output
+npm -w @forma/ui run pack:release -- <outDir>   # tarball + .sha256 (runs the build first)
 ```

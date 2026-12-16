@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ReactElement } from 'react';
 import type { ButtonProps, IconButtonProps } from '../contracts';
 import { cx } from './cx';
 
@@ -21,7 +21,7 @@ export function Button({
   className,
   type = 'button',
   ...rest
-}: WebButtonProps) {
+}: WebButtonProps): ReactElement {
   return (
     <button
       {...rest}
@@ -70,7 +70,7 @@ export function IconButton({
   className,
   type = 'button',
   ...rest
-}: WebIconButtonProps) {
+}: WebIconButtonProps): ReactElement {
   return (
     <button
       {...rest}

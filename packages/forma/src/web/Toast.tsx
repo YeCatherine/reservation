@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type ReactElement,
 } from 'react';
 import type { ToastOptions, Tone } from '../contracts';
 import { DEFAULT_TOAST_DURATION, ToastContext } from './toastContext';
@@ -23,7 +24,7 @@ function ToastItem({
 }: {
   toast: ToastRecord;
   onDismiss: (id: number) => void;
-}) {
+}): ReactElement {
   const { id, duration = DEFAULT_TOAST_DURATION } = toast;
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -76,7 +77,11 @@ function ToastItem({
  * Holds toasts and renders two live regions that exist before any toast
  * appears, so screen readers announce additions reliably.
  */
-export function ToastProvider({ children }: { children?: ReactNode }) {
+export function ToastProvider({
+  children,
+}: {
+  children?: ReactNode;
+}): ReactElement {
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const nextId = useRef(0);
 

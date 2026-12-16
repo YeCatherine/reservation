@@ -29,18 +29,30 @@ export default defineConfig({
     },
     rollupOptions: {
       external: ['react', 'react-dom', /^react\//, /^react-dom\//],
+      // Next.js App Router: the components use hooks and browser APIs, so
+      // the bundle must be a client module that Server Components can
+      // import. Must be the first statement of both outputs.
+      output: { banner: '"use client";' },
     },
   },
   plugins: [
-    {
-      name: 'forma-copy-styles',
-      closeBundle() {
-        mkdirSync(resolve(__dirname, 'dist'), { recursive: true });
-        copyFileSync(
-          resolve(__dirname, 'src/web/styles.css'),
-          resolve(__dirname, 'dist/styles.css')
-        );
-      },
-    },
+    (() => {
+      let outDir = resolve(__dirname, 'dist/web');
+      return {
+        name: 'forma-copy-styles',
+        configResolved(config: { root: string; build: { outDir: string } }) {
+          outDir = resolve(config.root, config.build.outDir);
+        },
+        // styles.css sits next to the web/ folder (dist/styles.css).
+        closeBundle() {
+          const target = resolve(outDir, '..');
+          mkdirSync(target, { recursive: true });
+          copyFileSync(
+            resolve(__dirname, 'src/web/styles.css'),
+            resolve(target, 'styles.css')
+          );
+        },
+      };
+    })(),
   ],
 });

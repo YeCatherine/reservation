@@ -18,9 +18,9 @@
     "test:ui": "playwright test --ui",
     "test:gen": "npx playwright codegen",
     "prestorybook": "npm -w @forma/ui run build:tokens",
-    "storybook": "storybook dev -p 6006",
+    "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006",
     "prebuild-storybook": "npm -w @forma/ui run build:tokens",
-    "build-storybook": "storybook build",
+    "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
     "test:storybook": "npm run build-storybook -- --quiet && playwright test -c playwright.storybook.config.ts"
   },
   "dependencies": {

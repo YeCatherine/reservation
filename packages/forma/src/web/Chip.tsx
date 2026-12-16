@@ -1,10 +1,17 @@
+import type { ReactElement } from 'react';
 import type { ChipProps } from '../contracts';
 
 /**
  * A toggle chip when `onPress` is given (aria-pressed), otherwise static
  * text. `onRemove` adds a separate, labelled remove button.
  */
-export function Chip({ label, selected, onPress, icon, onRemove }: ChipProps) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  icon,
+  onRemove,
+}: ChipProps): ReactElement {
   const content = (
     <>
       {icon && (

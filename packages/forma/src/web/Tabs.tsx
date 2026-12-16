@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { TabsProps } from '../contracts';
 import { useFormaId } from './useFormaId';
 
@@ -14,7 +14,7 @@ export function Tabs({
   defaultValue,
   onValueChange,
   children,
-}: TabsProps) {
+}: TabsProps): ReactElement {
   const baseId = useFormaId();
   const enabled = items.filter((item) => !item.disabled);
   const [internal, setInternal] = useState(defaultValue);

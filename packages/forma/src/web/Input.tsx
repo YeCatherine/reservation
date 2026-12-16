@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, ReactElement } from 'react';
 import type { InputProps } from '../contracts';
 import { cx } from './cx';
 import { FieldFrame } from './Field';
@@ -23,7 +23,7 @@ export function Input({
   className,
   id: idProp,
   ...rest
-}: WebInputProps) {
+}: WebInputProps): ReactElement {
   const generated = useFormaId();
   const id = idProp ?? generated;
   return (

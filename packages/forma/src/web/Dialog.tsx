@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { DialogProps } from '../contracts';
 import { themeAttributes, useForma } from './context';
@@ -17,7 +23,7 @@ export function Dialog({
   description,
   children,
   variant = 'dialog',
-}: DialogProps) {
+}: DialogProps): ReactElement | null {
   const id = useFormaId();
   const theme = useForma();
   const panelRef = useRef<HTMLDivElement>(null);

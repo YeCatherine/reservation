@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import type { CheckboxProps } from '../contracts';
 import { useFormaId } from './useFormaId';
 
@@ -10,7 +10,7 @@ export function Checkbox({
   onCheckedChange,
   disabled,
   indeterminate = false,
-}: CheckboxProps) {
+}: CheckboxProps): ReactElement {
   const id = useFormaId();
   const ref = useRef<HTMLInputElement>(null);
   // The prop is the source of truth: a click clears the DOM flag, so

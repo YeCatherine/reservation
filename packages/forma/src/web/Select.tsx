@@ -1,4 +1,4 @@
-import type { SelectHTMLAttributes } from 'react';
+import type { SelectHTMLAttributes, ReactElement } from 'react';
 import type { SelectProps } from '../contracts';
 import { cx } from './cx';
 import { FieldFrame } from './Field';
@@ -24,7 +24,7 @@ export function Select({
   className,
   id: idProp,
   ...rest
-}: WebSelectProps) {
+}: WebSelectProps): ReactElement {
   const generated = useFormaId();
   const id = idProp ?? generated;
   return (

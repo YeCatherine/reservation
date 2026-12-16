@@ -1,4 +1,4 @@
-import { useMemo, type HTMLAttributes } from 'react';
+import { useMemo, type HTMLAttributes, type ReactElement } from 'react';
 import type { FormaProviderProps } from '../contracts';
 import { FormaContext, themeAttributes } from './context';
 import { cx } from './cx';
@@ -17,7 +17,7 @@ export function FormaProvider({
   children,
   className,
   ...rest
-}: WebFormaProviderProps) {
+}: WebFormaProviderProps): ReactElement {
   const value = useMemo(() => ({ brand, mode }), [brand, mode]);
   return (
     <FormaContext.Provider value={value}>

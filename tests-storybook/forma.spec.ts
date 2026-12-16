@@ -175,6 +175,10 @@ test.describe('accessibility with colour contrast (axe, real browser)', () => {
 });
 
 test.describe('visual regression', () => {
+  // Baselines are machine-local and gitignored (they depend on OS and fonts),
+  // so on CI or a fresh checkout there is nothing meaningful to compare to.
+  // Run locally: the first run records, later runs compare.
+  test.skip(!!process.env.CI, 'visual baselines are local to one machine');
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('matrix: every brand × mode', async ({ page }) => {

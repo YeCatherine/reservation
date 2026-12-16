@@ -1,4 +1,4 @@
-import type { ElementType, HTMLAttributes } from 'react';
+import type { ElementType, HTMLAttributes, ReactElement } from 'react';
 import type { CardProps } from '../contracts';
 import { cx } from './cx';
 
@@ -15,7 +15,7 @@ export function Card({
   className,
   children,
   ...rest
-}: WebCardProps) {
+}: WebCardProps): ReactElement {
   return (
     <Component
       {...rest}

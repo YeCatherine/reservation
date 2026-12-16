@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type {
   EmptyStateProps,
   ErrorStateProps,
@@ -8,7 +8,11 @@ import type {
 import { Button } from './Button';
 import { Progress, Skeleton } from './Progress';
 
-export function EmptyState({ title, description, action }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  description,
+  action,
+}: EmptyStateProps): ReactElement {
   return (
     <section className="forma-state" data-kind="empty">
       <h2 className="forma-state-title">{title}</h2>
@@ -23,7 +27,7 @@ export function ErrorState({
   description,
   onRetry,
   retryLabel = 'Try again',
-}: ErrorStateProps) {
+}: ErrorStateProps): ReactElement {
   return (
     <section className="forma-state" data-kind="error" role="alert">
       <h2 className="forma-state-title">{title}</h2>
@@ -39,7 +43,9 @@ export function ErrorState({
   );
 }
 
-export function LoadingState({ label = 'Loading' }: LoadingStateProps) {
+export function LoadingState({
+  label = 'Loading',
+}: LoadingStateProps): ReactElement {
   return (
     <section className="forma-state" data-kind="loading" aria-busy="true">
       <Progress label={label} />
@@ -70,7 +76,7 @@ function useOnline(): boolean {
 export function OfflineBanner({
   online: override,
   message = 'You are offline. Changes will sync when the connection returns.',
-}: OfflineBannerProps) {
+}: OfflineBannerProps): ReactElement {
   const detected = useOnline();
   const online = override ?? detected;
   return (

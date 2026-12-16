@@ -1,6 +1,6 @@
 {
   "name": "@forma/ui",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Forma design tokens and UI primitives shared by the reservation, pokedex and bookverse apps.",
   "type": "module",
   "main": "./dist/web/index.cjs",
@@ -35,7 +35,8 @@
     "build": "npm run build:tokens && npm run build:web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "pack:release": "node scripts/pack-release.mjs"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, ReactElement } from 'react';
 
 /** Label, control, hint and error wired together for assistive tech. */
 export function FieldFrame({
@@ -15,7 +15,7 @@ export function FieldFrame({
   error?: string;
   className: string;
   children: ReactNode;
-}) {
+}): ReactElement {
   return (
     <div className={className} data-invalid={error ? true : undefined}>
       <label className="forma-field-label" htmlFor={id}>
