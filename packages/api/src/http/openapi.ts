@@ -84,6 +84,18 @@ export const schemas = {
       },
     },
   },
+  RescheduleRequest: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['slotId'],
+    properties: {
+      slotId: {
+        type: 'string',
+        format: 'uuid',
+        description: 'A free slot of the same provider.',
+      },
+    },
+  },
   NewReservation: {
     type: 'object',
     additionalProperties: false,
@@ -317,6 +329,30 @@ export const document = {
           401: error('Missing or invalid token.'),
           404: error('Not one of your reservations.'),
           409: error('The slot has started, or the hold already ran out.'),
+        },
+      },
+    },
+    '/reservations/{reservationId}/reschedule': {
+      post: {
+        operationId: 'rescheduleReservation',
+        security: bearer,
+        parameters: [id('reservationId', 'One of your confirmed bookings.')],
+        requestBody: {
+          required: true,
+          content: json(ref('RescheduleRequest')),
+        },
+        responses: {
+          200: {
+            description: 'Moved (also when it already was on that slot).',
+            content: json(ref('Reservation')),
+          },
+          400: error('The body does not match RescheduleRequest.'),
+          401: error('Missing or invalid token.'),
+          404: error('Not one of your reservations, or no such slot.'),
+          409: error(
+            "The slot is taken, or the booking is not confirmed, has started, or the slot is another provider's."
+          ),
+          422: error('The new slot has started.'),
         },
       },
     },

@@ -17,7 +17,11 @@ import {
   Header,
 } from '@nestjs/common';
 import { claimSlot } from '../reservations/claim';
-import { cancelReservation, confirmHold } from '../reservations/lifecycle';
+import {
+  cancelReservation,
+  confirmHold,
+  rescheduleReservation,
+} from '../reservations/lifecycle';
 import { AuthGuard, CurrentUser, issueToken, requireRole } from './auth';
 import {
   type ApiConfig,
@@ -277,7 +281,47 @@ export class ReservationsController {
         throw new NotFoundException('No such reservation');
     }
   }
+
+  @Post(':reservationId/reschedule')
+  @HttpCode(200)
+  async reschedule(
+    @CurrentUser() user: User,
+    @Param('reservationId') idParam: string,
+    @Body() body: unknown
+  ) {
+    const reservationId = parseParam('reservationId', idParam, UUID);
+    const { slotId } = parseBody<{ slotId: string }>('RescheduleRequest', body);
+    const db = await this.pool.connect();
+    let result;
+    try {
+      result = await rescheduleReservation(
+        db,
+        { reservationId, clientId: user.id, toSlotId: slotId },
+        { now: this.clock.now() }
+      );
+    } finally {
+      db.release();
+    }
+    switch (result.outcome) {
+      case 'moved':
+      case 'already-there':
+        return this.view(reservationId);
+      case 'past':
+        throw new UnprocessableEntityException('This slot has started');
+      case 'not-found':
+        throw new NotFoundException('No such reservation or slot');
+      default:
+        throw new ConflictException(RESCHEDULE_REFUSALS[result.outcome]);
+    }
+  }
 }
+
+const RESCHEDULE_REFUSALS = {
+  taken: 'This slot is taken',
+  started: 'This booking has started',
+  'not-confirmed': 'Only a confirmed booking can be moved',
+  'other-provider': "This slot is another provider's",
+} as const;
 
 const AVAILABILITY_VIEW = `
   SELECT a.id, a.provider_id AS "providerId", a.starts_at AS "startsAt", a.ends_at AS "endsAt",

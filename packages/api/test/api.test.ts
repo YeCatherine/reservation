@@ -387,6 +387,34 @@ describe('reserving', () => {
     });
     expect(late.response.status).toBe(409);
   });
+
+  it('moves a confirmed booking to a free time of the same provider', async () => {
+    const mine = '00000000-0000-4000-8000-000000000101'; // confirmed by client one
+    const to = await slotAt('2026-06-12 12:15');
+    const reschedule = (who: string, slotId: string) =>
+      as(who).POST('/reservations/{reservationId}/reschedule', {
+        params: { path: { reservationId: mine } },
+        body: { slotId },
+      });
+    const moved = await reschedule(C1, to);
+    expect(moved.response.status).toBe(200);
+    expect(moved.data).toMatchObject({ slotId: to, status: 'confirmed' });
+    expect((await reschedule(C1, to)).response.status).toBe(200);
+    // Not theirs to move.
+    expect((await reschedule(C2, to)).response.status).toBe(404);
+    // A time someone holds.
+    const blocking = await as(C2).POST('/reservations', {
+      body: {
+        slotId: await slotAt('2026-06-12 12:30'),
+        idempotencyKey: 'blocking-move',
+      },
+    });
+    expect(blocking.response.status).toBe(201);
+    const taken = await reschedule(C1, await slotAt('2026-06-12 12:30'));
+    expect(taken.response.status).toBe(409);
+    // Not a slot id at all.
+    expect((await reschedule(C1, 'not-a-uuid')).response.status).toBe(400);
+  });
 });
 
 describe('availability', () => {

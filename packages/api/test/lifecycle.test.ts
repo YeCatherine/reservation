@@ -7,6 +7,7 @@ import {
   cancelReservation,
   confirmHold,
   expireHolds,
+  rescheduleReservation,
 } from '../src/reservations/lifecycle';
 import { connect } from './helpers';
 
@@ -282,5 +283,117 @@ describe('expiring holds', () => {
     expect(await statusOf(fresh.id)).toBe('held');
     expect(await expireHolds(db, { now: minutes(40) })).toBe(1);
     expect(await expireHolds(db, { now: minutes(40) })).toBe(0);
+  });
+});
+
+describe('rescheduling a booking', () => {
+  async function booking(local: string, client = C1) {
+    const r = await hold(local, client);
+    const done = await confirmHold(
+      db,
+      { reservationId: r.id, clientId: client },
+      { now: NOW }
+    );
+    if (done.outcome !== 'confirmed') throw new Error(done.outcome);
+    return r;
+  }
+  const move = (
+    conn: pg.Client,
+    reservationId: string,
+    local: string,
+    client = C1,
+    now = NOW
+  ) =>
+    slotAt(local).then((toSlotId) =>
+      rescheduleReservation(
+        conn,
+        { reservationId, clientId: client, toSlotId },
+        { now }
+      )
+    );
+
+  it('moves a confirmed booking to a free time and frees the old one', async () => {
+    const r = await booking('2026-06-12 11:00');
+    const result = await move(db, r.id, '2026-06-12 11:30');
+    expect(result.outcome).toBe('moved');
+    if (result.outcome !== 'moved') return;
+    expect(result.reservation.slotId).toBe(await slotAt('2026-06-12 11:30'));
+    expect(result.reservation.status).toBe('confirmed');
+    // The old time can be booked again.
+    expect((await hold('2026-06-12 11:00', C2)).status).toBe('held');
+  });
+
+  it('treats a repeated request as done', async () => {
+    const r = await booking('2026-06-12 11:00');
+    await move(db, r.id, '2026-06-12 11:30');
+    expect((await move(db, r.id, '2026-06-12 11:30')).outcome).toBe(
+      'already-there'
+    );
+  });
+
+  it('refuses a time someone else holds, keeping the booking where it was', async () => {
+    const r = await booking('2026-06-12 11:00');
+    await hold('2026-06-12 11:45', C2);
+    expect((await move(db, r.id, '2026-06-12 11:45')).outcome).toBe('taken');
+    expect(
+      (await db.query('SELECT slot_id FROM reservations WHERE id = $1', [r.id]))
+        .rows[0].slot_id
+    ).toBe(await slotAt('2026-06-12 11:00'));
+  });
+
+  it('lets one of two simultaneous moves to the same time win', async () => {
+    const mine = await booking('2026-06-12 11:00', C1);
+    const theirs = await booking('2026-06-12 11:15', C2);
+    const results = await Promise.all([
+      move(db, mine.id, '2026-06-12 12:00', C1),
+      move(other, theirs.id, '2026-06-12 12:00', C2),
+    ]);
+    expect(results.map((x) => x.outcome).sort()).toEqual(['moved', 'taken']);
+    const active = await db.query(
+      `SELECT count(*)::int AS n FROM reservations WHERE slot_id = $1 AND status IN ('held', 'confirmed')`,
+      [await slotAt('2026-06-12 12:00')]
+    );
+    expect(active.rows[0].n).toBe(1);
+  });
+
+  it('moves only confirmed bookings, before they start, to a later free time', async () => {
+    const held = await hold('2026-06-12 11:00');
+    expect((await move(db, held.id, '2026-06-12 11:30')).outcome).toBe(
+      'not-confirmed'
+    );
+
+    const r = await booking('2026-06-12 12:00');
+    // 11:05 Pacific: 11:00 has started, the booking at 12:00 has not.
+    const at1105 = new Date('2026-06-12T18:05:00Z');
+    expect((await move(db, r.id, '2026-06-12 11:00', C1, at1105)).outcome).toBe(
+      'past'
+    );
+    // 12:05 Pacific: the booking itself has started.
+    const at1205 = new Date('2026-06-12T19:05:00Z');
+    expect((await move(db, r.id, '2026-06-12 12:30', C1, at1205)).outcome).toBe(
+      'started'
+    );
+  });
+
+  it('stays with the same provider and with the owner', async () => {
+    const r = await booking('2026-06-12 11:00');
+    const theirs = (
+      await db.query(
+        'SELECT id FROM slots WHERE provider_id = $1 AND starts_at > $2 ORDER BY starts_at LIMIT 1',
+        [users[1].id, NOW]
+      )
+    ).rows[0].id as string;
+    expect(
+      (
+        await rescheduleReservation(
+          db,
+          { reservationId: r.id, clientId: C1, toSlotId: theirs },
+          { now: NOW }
+        )
+      ).outcome
+    ).toBe('other-provider');
+    expect((await move(db, r.id, '2026-06-12 11:30', C2)).outcome).toBe(
+      'not-found'
+    );
   });
 });

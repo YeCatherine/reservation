@@ -95,6 +95,9 @@ export default function BookVisit() {
   // When the schedule on screen is the copy saved on this device.
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
+  // A confirmed booking being moved to another time (same provider).
+  const [moving, setMoving] = useState<Reservation | null>(null);
+  const movingBanner = useRef<HTMLDivElement>(null);
   const wasOnline = useRef(online);
   const userId = session?.user.id;
 
@@ -257,8 +260,68 @@ export default function BookVisit() {
     return found;
   };
 
+  /** Moves the booking being moved to the selected time. */
+  const moveBooking = async (from: Reservation, to: Slot) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await api.POST('/reservations/{reservationId}/reschedule', {
+        params: { path: { reservationId: from.id } },
+        body: { slotId: to.id },
+      });
+      if (!res.data) {
+        const status = res.response.status;
+        const alternatives =
+          status === 409 ? await alternativesFor(to) : undefined;
+        setSlotId(null);
+        setNotice({
+          kind: 'error',
+          text:
+            status === 409
+              ? `${time(to.startsAt, zone)} was just taken by someone else. Your booking was not moved.`
+              : status === 422
+                ? `${time(to.startsAt, zone)} can no longer be booked. Your booking was not moved.`
+                : 'Your booking could not be moved.',
+          alternatives,
+        });
+        return;
+      }
+      setMoving(null);
+      setSlotId(null);
+      setSlots(await loadSlots());
+      await loadBookings();
+      setNotice({
+        kind: 'ok',
+        text: `Moved to ${day(res.data.startsAt, zone)}, ${time(res.data.startsAt, zone)} with ${providerName(res.data.providerId)}.`,
+      });
+    } catch {
+      setNotice({
+        kind: 'error',
+        text: 'The booking service cannot be reached. Your booking was not moved.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startMoving = (r: Reservation) => {
+    setNotice(null);
+    setMoving(r);
+    setProviderId(r.providerId);
+    const index = days.findIndex((d) =>
+      dayjs(r.startsAt).tz(zone).isSame(d, 'day')
+    );
+    if (index >= 0) setDayIndex(index);
+    // Keyboard and screen-reader users land on the instructions.
+    setTimeout(() => movingBanner.current?.focus(), 0);
+  };
+
   const confirmBooking = async () => {
     if (!selected) return;
+    if (moving) {
+      await moveBooking(moving, selected);
+      return;
+    }
     if (!navigator.onLine) {
       setNotice({
         kind: 'error',
@@ -394,6 +457,7 @@ export default function BookVisit() {
         exclusive
         aria-labelledby="provider-label"
         value={providerId}
+        disabled={moving !== null}
         onChange={(_, v) => v && setProviderId(v)}
         sx={{ mt: 1, flexWrap: 'wrap' }}
       >
@@ -482,6 +546,28 @@ export default function BookVisit() {
         </ToggleButtonGroup>
       )}
 
+      {moving && (
+        <Alert
+          ref={movingBanner}
+          tabIndex={-1}
+          severity="info"
+          role="status"
+          sx={{ mt: 3 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => setMoving(null)}
+            >
+              Keep {time(moving.startsAt, zone)}
+            </Button>
+          }
+        >
+          Moving your booking of {day(moving.startsAt, zone)},{' '}
+          {time(moving.startsAt, zone)}: choose a new time with{' '}
+          {providerName(moving.providerId)}, then move it.
+        </Alert>
+      )}
       <Button
         variant="contained"
         size="large"
@@ -499,9 +585,13 @@ export default function BookVisit() {
           },
         }}
       >
-        {selected
-          ? `Confirm booking at ${time(selected.startsAt, zone)}`
-          : 'Confirm booking'}
+        {moving
+          ? selected
+            ? `Move booking to ${time(selected.startsAt, zone)}`
+            : 'Move booking'
+          : selected
+            ? `Confirm booking at ${time(selected.startsAt, zone)}`
+            : 'Confirm booking'}
       </Button>
 
       <Box id="booking-notice" aria-live="polite" sx={{ mt: 2 }}>
@@ -580,6 +670,20 @@ export default function BookVisit() {
                   <span className="visually-hidden">
                     {' '}
                     {time(r.startsAt, zone)}
+                  </span>
+                </Button>
+              )}
+              {r.status === 'confirmed' && (
+                <Button
+                  variant="outlined"
+                  size="small"
+                  disabled={!online || moving?.id === r.id}
+                  onClick={() => startMoving(r)}
+                >
+                  Move
+                  <span className="visually-hidden">
+                    {' '}
+                    {day(r.startsAt, zone)}, {time(r.startsAt, zone)}
                   </span>
                 </Button>
               )}

@@ -169,8 +169,10 @@ zone: opening hours as shaded blocks and visits (booked or held) on top.
   withdraw one. Overlaps and windows with a booking in them are refused
   with a message.
 
-Not done yet (R16): team permissions and rescheduling a visit; the API has
-no endpoints for them.
+Clients move a confirmed booking from `/book` ("Move", pick a time, "Move
+booking to …"; all by keyboard) through `POST /reservations/{id}/reschedule`:
+same provider, before either time starts; a time taken meanwhile leaves the
+booking where it was. Not done yet (R16): team permissions.
 
 ## Installed app and offline use
 
