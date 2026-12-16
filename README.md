@@ -121,3 +121,15 @@ If given more time, the following features and improvements would be added:
 10. **Typedoc for Documentation**
 11. **Multi-browser and Device Support**
 12. **PWA Features:** Offline mode, push notifications, and mobile-friendly features.
+
+## Continuous integration
+
+`bash scripts/ci.sh` runs every check from a fresh install, the same way locally and in `.github/workflows/ci.yml`:
+
+1. `npm ci`, ESLint (no warnings allowed), Prettier.
+2. Types: Forma and the API must have none. The web app still has type errors inherited from `main`; `scripts/typecheck-ratchet.mjs` fails when their number grows past `scripts/typecheck-baseline.json`.
+3. Unit tests (app and Forma web and native), then the API's contract, integration and migration tests.
+4. Migrations and the fixture reset through the CLI: reset, status, roll back all, migrate, seed.
+5. `vite build` and the Forma build, then the Playwright suites (mock API, and the production build without a backend).
+
+It needs Node from `.nvmrc` and either `DATABASE_URL` pointing at a database whose name contains `test` (CI uses a PostgreSQL 16 service) or the PostgreSQL 16 binaries on `PATH`, which it uses for throwaway clusters on 127.0.0.1:5107 and :5108.
