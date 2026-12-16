@@ -333,7 +333,7 @@ button.forma-chip-main::after,
   animation: forma-fade var(--forma-motion-duration) var(--forma-motion-easing);
 }
 .forma-overlay[data-variant='sheet'] {
-  align-items: end;
+  align-items: flex-end;
   padding: 0;
 }
 .forma-dialog {
