@@ -114,7 +114,7 @@ const SelectTimeSlots: React.FC<{
       slot.status === ReservationStatus.BOOKED ||
       slot.status === ReservationStatus.RESERVED;
     return (
-      <Grid item xs={6} sm={4} md={2.4} key={slot.startsAt ?? index}>
+      <Grid item xs={6} sm={4} md={3} key={slot.startsAt ?? index}>
         <Tooltip title={slot.tooltipText || ''}>
           <Box>
             <Button
@@ -126,6 +126,9 @@ const SelectTimeSlots: React.FC<{
                 margin: 0.5,
                 padding: '2px 4px',
                 minWidth: '60px',
+                // A time range stays on one line inside its button.
+                width: 'calc(100% - 8px)',
+                whiteSpace: 'nowrap',
                 cursor: ButtonDisabled ? 'not-allowed' : 'pointer',
                 textDecoration:
                   slot.status === ReservationStatus.BOOKED
