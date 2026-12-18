@@ -26,7 +26,9 @@
     "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
     "test:storybook": "npm run build-storybook -- --quiet && playwright test -c playwright.storybook.config.ts",
     "test:matrix": "playwright test -c playwright.matrix.config.ts",
-    "test:api-e2e": "playwright test -c playwright.api.config.ts"
+    "test:api-e2e": "playwright test -c playwright.api.config.ts",
+    "test:visual": "playwright test -c playwright.visual.config.ts",
+    "test:visual:update": "playwright test -c playwright.visual.config.ts --update-snapshots"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",
