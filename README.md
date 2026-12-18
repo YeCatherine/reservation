@@ -75,6 +75,10 @@ Everything runs on this machine; nothing is deployed.
 Decisions behind the design are in [docs/adr](docs/adr/README.md); how to undo a release is in
 [docs/rollback.md](docs/rollback.md).
 
+Named local URL instead of a port ([portless](https://github.com/vercel-labs/portless)):
+`npm run proxy:start` once (plain HTTP on :1355, no sudo, nothing added to the system trust store), then
+`npm run dev:named` serves the mock-API app at <http://reservation.localhost:1355>.
+
 ## How to Run the App
 
 ### User Credentials

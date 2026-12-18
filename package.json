@@ -8,6 +8,8 @@
   ],
   "scripts": {
     "dev": "vite --host",
+    "dev:named": "portless reservation vite",
+    "proxy:start": "portless proxy start -p 1355 --no-tls --skip-trust",
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
@@ -73,6 +75,7 @@
     "eslint-plugin-storybook": "^0.8.0",
     "husky": "^9.0.11",
     "lint-staged": "^15.2.2",
+    "portless": "^0.19.0",
     "prettier": "^3.2.5",
     "react-docgen-typescript": "^2.2.2",
     "storybook": "^8.1.5",
