@@ -1,0 +1,29 @@
+# Offline sequence, part 3: the proxy runs again while the app stays open
+# on the agenda. "Try again" loads the live agenda, then the booking
+# screen recovers the same way.
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- tapOn: 'Try again'
+- extendedWaitUntil:
+    visible: 'Cancel 10:00 AM'
+    timeout: 15000
+- assertNotVisible: 'Offline: showing your bookings saved at .*'
+- assertVisible: '${DAY}, 10:00 AM – 10:15 AM'
+# Back to the booking screen (Maestro's back is Android only).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: 'Book a visit'
+          index: 0
+- tapOn: 'Try again'
+- extendedWaitUntil:
+    visible: 'Provider A'
+    timeout: 15000
+- assertNotVisible: 'The booking service cannot be reached.'

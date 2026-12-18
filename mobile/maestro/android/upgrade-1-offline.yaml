@@ -1,0 +1,4 @@
+# Expo Go on the Android emulator; steps in ../steps/upgrade-1-offline.yaml.
+appId: host.exp.exponent
+---
+- runFlow: ../steps/upgrade-1-offline.yaml

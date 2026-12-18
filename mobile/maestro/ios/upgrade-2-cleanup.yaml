@@ -1,0 +1,4 @@
+# Expo Go on the iOS simulator; steps in ../steps/upgrade-2-cleanup.yaml.
+appId: host.exp.Exponent
+---
+- runFlow: ../steps/upgrade-2-cleanup.yaml

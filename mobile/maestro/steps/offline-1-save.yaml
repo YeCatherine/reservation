@@ -1,0 +1,38 @@
+# Offline sequence, part 1 (online): Client One books 10:00 on DAY and
+# opens the agenda, which the app saves on the device.
+#   run through maestro/ios/ or maestro/android/ (the app id differs).
+# Needs Provider A open 10:00-11:00 Pacific on DAY. The app must reach
+# the API through mobile/scripts/api-proxy.mjs (see README).
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - clearKeychain
+- stopApp
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: ${APP_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      - extendedWaitUntil:
+          visible: 'Continue as Client One|Sign out'
+          timeout: 20000
+- runFlow:
+    when:
+      visible: 'Sign out'
+    commands:
+      - tapOn: 'Sign out'
+      - extendedWaitUntil:
+          visible: 'Continue as Client One'
+          timeout: 15000
+- assertVisible: 'Version 1.0.0'
+- tapOn: 'Continue as Client One'
+- assertVisible: 'Signed in as Client One'
+- tapOn: ${DAY}
+- tapOn: '10:00 AM'
+- tapOn: 'Confirm booking at 10:00 AM'
+- assertVisible: 'Booked ${DAY}, 10:00 AM with Provider A.'
+- tapOn: 'Your bookings'
+- assertVisible: '${DAY}, 10:00 AM – 10:15 AM'
+- assertVisible: 'Cancel 10:00 AM'

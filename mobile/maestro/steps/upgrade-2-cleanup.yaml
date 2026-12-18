@@ -1,0 +1,16 @@
+# Upgrade, then cleanup (proxy running again): the live agenda loads in
+# 1.0.1, the booking is cancelled and the account signs out, which also
+# removes the saved agenda.
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- tapOn: 'Try again'
+- extendedWaitUntil:
+    visible: 'Cancel 10:00 AM'
+    timeout: 15000
+- tapOn: 'Cancel 10:00 AM'
+- assertVisible: 'Cancelled ${DAY}, 10:00 AM.'
+- assertVisible: 'No upcoming bookings'
+- tapOn: 'Sign out'
+- extendedWaitUntil:
+    visible: 'Continue as Client One'
+    timeout: 15000

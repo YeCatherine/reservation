@@ -1,6 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api } from './api';
+import { savedAgendaKey } from './savedAgenda';
 import { SessionContext, type Session } from './useSession';
 
 /** Kept in the device keychain / keystore until sign-out or expiry. */
@@ -40,8 +42,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     api.signOut();
     await SecureStore.deleteItemAsync(KEY);
+    // The saved agenda belongs to this account only.
+    if (session)
+      await AsyncStorage.removeItem(savedAgendaKey(session.user.id)).catch(
+        () => undefined
+      );
     setSession(null);
-  }, []);
+  }, [session]);
 
   return (
     <SessionContext.Provider value={{ session, ready, signIn, signOut }}>

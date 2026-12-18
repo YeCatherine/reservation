@@ -1,0 +1,4 @@
+# Expo Go on the Android emulator; steps in ../steps/offline-1-save.yaml.
+appId: host.exp.exponent
+---
+- runFlow: ../steps/offline-1-save.yaml

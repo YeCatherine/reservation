@@ -42,6 +42,8 @@ export default function Book() {
   const [slotId, setSlotId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Bumped by "Try again" to load the providers again. */
+  const [reload, setReload] = useState(0);
   const attempt = useRef<{ slotId: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -55,6 +57,7 @@ export default function Book() {
       .GET('/providers')
       .then(({ data }) => {
         const list = data ?? [];
+        setNotice(null);
         setProviders(list);
         const linked = list.find(
           (p) => p.handle === params.provider || p.id === params.provider
@@ -72,7 +75,7 @@ export default function Book() {
           text: 'The booking service cannot be reached.',
         });
       });
-  }, [session, params.provider, params.date, days]);
+  }, [session, params.provider, params.date, days, reload]);
 
   const loadSlots = useCallback(
     async (from = days[dayIndex], to = days[dayIndex].add(1, 'day')) => {
@@ -258,6 +261,18 @@ export default function Book() {
           <FormaText accessibilityRole="alert" accessibilityLiveRegion="polite">
             {notice.text}
           </FormaText>
+          {providers.length === 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => {
+                setProviders(null);
+                setReload((n) => n + 1);
+              }}
+            >
+              Try again
+            </Button>
+          )}
           {notice.kind === 'error' &&
             notice.alternatives &&
             notice.alternatives.length > 0 && (

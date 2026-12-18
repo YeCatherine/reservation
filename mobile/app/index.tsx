@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSession } from '../src/useSession';
+import { APP_VERSION } from '../src/version';
 
 const ACCOUNTS = [
   { handle: 'client1', label: 'Client One', role: 'client' },
@@ -53,6 +54,7 @@ export default function Home() {
           {error}
         </FormaText>
       )}
+      <FormaText variant="caption">Version {APP_VERSION}</FormaText>
     </ScrollView>
   );
 }

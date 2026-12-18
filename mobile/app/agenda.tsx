@@ -5,14 +5,17 @@ import {
   FormaText,
   LoadingState,
 } from '@forma/ui/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { upcoming } from '../../src/booking/alternatives';
 import { mondayOf, placeWeek, weekDates } from '../../src/schedule/placement';
 import { api, type Availability, type Reservation } from '../src/api';
+import { parseSavedAgenda, savedAgendaKey } from '../src/savedAgenda';
 import { useSession } from '../src/useSession';
 import { day, dayjs, time } from '../src/time';
+import { APP_VERSION } from '../src/version';
 
 type Row = { key: string; at: number; text: string; reservation?: Reservation };
 
@@ -27,15 +30,42 @@ export default function Agenda() {
   const [windows, setWindows] = useState<Availability[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  /** Set while the service cannot be reached: when the shown agenda was saved, or 'none'. */
+  const [offline, setOffline] = useState<string | null>(null);
   const isProvider = session?.user.role === 'provider';
 
   const load = useCallback(async () => {
     if (!session) return;
-    const r = await api.GET('/reservations');
-    setBookings(upcoming(r.data ?? [], new Date()));
-    if (session.user.role === 'provider') {
-      const w = await api.GET('/availability');
-      setWindows(w.data ?? []);
+    const key = savedAgendaKey(session.user.id);
+    try {
+      const r = await api.GET('/reservations');
+      const list = upcoming(r.data ?? [], new Date());
+      let hours: Availability[] = [];
+      if (session.user.role === 'provider') {
+        const w = await api.GET('/availability');
+        hours = w.data ?? [];
+      }
+      setBookings(list);
+      setWindows(hours);
+      setOffline(null);
+      if (r.data) {
+        const saved = {
+          savedAt: new Date().toISOString(),
+          bookings: list,
+          windows: hours,
+        };
+        await AsyncStorage.setItem(key, JSON.stringify(saved)).catch(
+          () => undefined
+        );
+      }
+    } catch {
+      // No connection: show what this device saved last time, if anything.
+      const saved = parseSavedAgenda(
+        await AsyncStorage.getItem(key).catch(() => null)
+      );
+      setBookings(saved ? upcoming(saved.bookings, new Date()) : []);
+      setWindows(saved?.windows ?? []);
+      setOffline(saved?.savedAt ?? 'none');
     }
   }, [session]);
 
@@ -45,10 +75,7 @@ export default function Agenda() {
         router.replace('/');
         return;
       }
-      load().catch(() => {
-        setBookings([]);
-        setMessage('The booking service cannot be reached.');
-      });
+      void load();
     }, [session, load])
   );
 
@@ -102,7 +129,7 @@ export default function Agenda() {
           refreshing={refreshing}
           onRefresh={async () => {
             setRefreshing(true);
-            await load().catch(() => undefined);
+            await load();
             setRefreshing(false);
           }}
         />
@@ -120,6 +147,18 @@ export default function Agenda() {
       />
       <FormaText>Signed in as {session.user.displayName}</FormaText>
       {message && <FormaText accessibilityRole="alert">{message}</FormaText>}
+      {offline && (
+        <Card>
+          <FormaText accessibilityRole="alert">
+            {offline === 'none'
+              ? 'The booking service cannot be reached.'
+              : `Offline: showing your bookings saved at ${time(offline, zone)}.`}
+          </FormaText>
+          <Button variant="secondary" size="sm" onPress={() => void load()}>
+            Try again
+          </Button>
+        </Card>
+      )}
 
       {isProvider ? (
         days.length === 0 ? (
@@ -155,19 +194,22 @@ export default function Agenda() {
                       ? 'Held: confirm on the web'
                       : 'Confirmed'}
                   </FormaText>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onPress={() => cancel(r)}
-                  >
-                    {`Cancel ${time(r.startsAt, zone)}`}
-                  </Button>
+                  {!offline && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => cancel(r)}
+                    >
+                      {`Cancel ${time(r.startsAt, zone)}`}
+                    </Button>
+                  )}
                 </View>
               </Card>
             ))
           )}
         </>
       )}
+      <FormaText variant="caption">Version {APP_VERSION}</FormaText>
     </ScrollView>
   );
 }

@@ -1,0 +1,18 @@
+# Offline sequence, part 2: the proxy is stopped and the app process was
+# ended. The session and the saved agenda open with no connection.
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: ${APP_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      - extendedWaitUntil:
+          visible: 'Signed in as Client One'
+          timeout: 20000
+- assertVisible: 'The booking service cannot be reached.'
+- assertVisible: 'Try again'
+- tapOn: 'Your bookings'
+- assertVisible: 'Offline: showing your bookings saved at .*'
+- assertVisible: '${DAY}, 10:00 AM – 10:15 AM'
+# A saved booking cannot be cancelled offline.
+- assertNotVisible: 'Cancel 10:00 AM'

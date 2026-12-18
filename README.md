@@ -262,6 +262,34 @@ End-to-end flows (Maestro), with Provider A open 10:00–11:00 Pacific on DAY:
     maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 mobile/maestro/ios
     maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 mobile/maestro/android
 
+Offline: the agenda the app last loaded is kept on the device (per
+account, removed on sign-out), so after a restart with no connection it
+still shows your bookings, marked "Offline: showing your bookings saved
+at …", without the cancel buttons. "Try again" on the agenda and on the
+booking screen loads the live data once the service is back. The app's
+version (app.json) is shown on the sign-in screen and under the agenda.
+
+Offline restart, reconnect and upgrade (the app reaches the API through
+`mobile/scripts/api-proxy.mjs`, which is stopped to go offline while the
+API and its database keep running; the API on :5106, the proxy on :5107):
+
+    node mobile/scripts/api-proxy.mjs 5107 5106 &
+    cd mobile && EXPO_PUBLIC_RESERVATION_API_URL=http://127.0.0.1:5107 npx expo start --port 8091
+    F="maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY='Sat 19 Dec'"
+    $F mobile/maestro/ios/offline-1-save.yaml
+    # stop the proxy; xcrun simctl terminate booted host.exp.Exponent (Android: adb shell am force-stop host.exp.exponent)
+    $F mobile/maestro/ios/offline-2-restart.yaml
+    # start the proxy again (the app stays open)
+    $F mobile/maestro/ios/offline-3-reconnect.yaml
+    # restart Metro with "version": "1.0.1" in app.json, stop the proxy, end the app process
+    $F mobile/maestro/ios/upgrade-1-offline.yaml
+    # start the proxy again
+    $F mobile/maestro/ios/upgrade-2-cleanup.yaml   # then set the version back
+
+"Upgrade" here is a new JavaScript bundle (1.0.0 → 1.0.1) opening over the
+data 1.0.0 left on the device, in Expo Go; installing a newer native
+binary over an older one was not tried.
+
 Verified on simulators/emulators only (iPhone 18 Pro iOS 27.2 simulator,
-Android 17 emulator), not on physical devices. Not done: offline use and
-publishing opening hours from the app (the web's /schedule does that).
+Android 17 emulator), not on physical devices. Not done: publishing
+opening hours from the app (the web's /schedule does that).
