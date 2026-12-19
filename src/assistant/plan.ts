@@ -129,7 +129,11 @@ export async function nextStep(
       const near = [...free].sort(
         (a, b) => Math.abs(minutes(a) - target) - Math.abs(minutes(b) - target)
       );
-      return { exact: undefined, near: near.slice(0, 3) };
+      // The three nearest, read out in time order.
+      const three = near
+        .slice(0, 3)
+        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+      return { exact: undefined, near: three };
     }
     const [from, to] = u.partOfDay ? PART[u.partOfDay] : [0, 24 * 60];
     const within = free.filter((s) => {

@@ -61,6 +61,13 @@ describe('assistant next step', () => {
     ]);
   });
 
+  it('lists the nearest free times in time order', async () => {
+    const step = await ask('book Provider A tomorrow at 2pm');
+    expect(step.text).toBe(
+      '14:00 is not free. Free on Thursday 11 June: 10:15, 10:30, 10:45. Which one?'
+    );
+  });
+
   it('asks for what is missing instead of guessing', async () => {
     expect((await ask('book tomorrow at 10')).text).toBe(
       'Who would you like to see? Provider A or Provider B?'
