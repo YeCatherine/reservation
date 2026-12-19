@@ -28,7 +28,7 @@ export function BuzyDay(
       return slot.date && slot.date === currentDate;
     });
     if (foundSlot) {
-      backgroundColor = 'secondary.light';
+      backgroundColor = 'primary.light';
     }
     if (isBefore && foundSlot) {
       backgroundColor = 'reserved.light';

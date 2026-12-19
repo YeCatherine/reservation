@@ -45,6 +45,7 @@ import {
   weekDates,
   type Segment,
 } from './placement';
+import { brand } from '../components/ui/components/getLPTheme';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -478,11 +479,12 @@ export default function ProviderSchedule() {
                   height: y(s.endMin) - y(s.startMin),
                   left: 0,
                   right: 0,
-                  // Light: pale green with dark text; dark: the reverse.
+                  // Light: pale cobalt with dark text; dark: the reverse.
                   backgroundColor:
-                    theme.palette.mode === 'dark' ? '#023C37' : '#E0F5F1',
-                  borderTop: '2px solid #027864',
-                  color: theme.palette.mode === 'dark' ? '#E0F5F1' : '#023C37',
+                    theme.palette.mode === 'dark' ? brand['900'] : brand['50'],
+                  borderTop: `2px solid ${theme.palette.primary.main}`,
+                  color:
+                    theme.palette.mode === 'dark' ? brand['50'] : brand['800'],
                   fontSize: 12,
                   px: 0.5,
                   overflow: 'hidden',
@@ -514,7 +516,10 @@ export default function ProviderSchedule() {
                         color: '#5C3300',
                         border: '1px dashed #8A4B00',
                       }
-                    : { bgcolor: '#027864', color: '#FFFFFF' }),
+                    : {
+                        bgcolor: 'primary.main',
+                        color: 'primary.contrastText',
+                      }),
                 }}
               >
                 {clock(s.item.startsAt, zone)} {bookingText(s.item, zone)}

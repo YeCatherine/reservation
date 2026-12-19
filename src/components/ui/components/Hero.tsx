@@ -3,6 +3,7 @@ import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { brand } from './getLPTheme';
 
 export default function Hero() {
   return (
@@ -10,7 +11,11 @@ export default function Hero() {
       id="hero"
       sx={(theme) => ({
         width: '100%',
-        backgroundColor: theme.palette.mode === 'light' ? '#5C998C' : '#120526',
+        // Forma's reservation accent (white text 5.9:1); a deep cobalt in dark mode.
+        backgroundColor:
+          theme.palette.mode === 'light'
+            ? theme.palette.primary.main
+            : brand['900'],
         backgroundSize: '100% 70%',
         backgroundRepeat: 'no-repeat',
       })}

@@ -15,4 +15,4 @@ Tokens live once in `packages/forma` (`@forma/ui`). A compiler emits CSS custom 
 - A colour change is one edit and is tested for contrast before any app sees it.
 - Consumers pin a tarball version; upgrading is an explicit change in their lockfile, and rolling back is pointing at the previous tarball.
 - No registry or publishing step is needed (and none is allowed in this project).
-- The reservation web app still uses MUI with a theme derived from the same values; moving every screen to Forma primitives is not done.
+- The reservation web app still uses MUI, but its palette is now built from Forma's token source (`@forma/tokens`, aliased to `packages/forma/tokens`): primary, text and background roles come from Forma's reservation theme and the tint ramps from its cobalt and slate primitives. A unit test (`getLPTheme.test.ts`) fails if they drift. (Until 2026-12-19 the web palette was a hand-written teal that did not match Forma; this bullet wrongly said otherwise.) Moving every screen to Forma primitives is not done.

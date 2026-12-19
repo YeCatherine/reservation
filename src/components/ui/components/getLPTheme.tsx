@@ -1,6 +1,8 @@
 import { alpha, ThemeOptions } from '@mui/material/styles';
 import { red } from '@mui/material/colors';
 import { PaletteMode } from '@mui/material';
+import { color as p } from '@forma/tokens/primitive';
+import { colors as formaColors } from '@forma/tokens/semantic';
 
 declare module '@mui/material/styles/createPalette' {
   interface ColorRange {
@@ -19,18 +21,22 @@ declare module '@mui/material/styles/createPalette' {
   interface PaletteColor extends ColorRange {}
 }
 
+/**
+ * The brand ramp is Forma's cobalt, the reservation accent on web and native
+ * alike. Semantic roles (primary, text, background) come from Forma's
+ * reservation theme below; this ramp is for the component tints.
+ */
 export const brand = {
-  '50': '#E0F5F1',
-  '100': '#C7E0DD',
-  '200': '#A3C9C2',
-  '300': '#80B1A7',
-  '400': '#5C998C',
-  // Darkened from #02836C: text in this colour must reach 4.5:1 on its tints.
-  '500': '#027864',
-  '600': '#026F5E',
-  '700': '#02594A',
-  '800': '#023C37',
-  '900': '#012724',
+  '50': p.cobalt[50],
+  '100': p.cobalt[100],
+  '200': p.cobalt[200],
+  '300': p.cobalt[300],
+  '400': p.cobalt[400],
+  '500': p.cobalt[500],
+  '600': p.cobalt[600],
+  '700': p.cobalt[700],
+  '800': p.cobalt[800],
+  '900': p.cobalt[900],
 };
 
 export const secondary = {
@@ -47,18 +53,18 @@ export const secondary = {
   '1000': '#0F5D41',
 };
 
+/** Forma's slate neutrals (500 kept as a light border tone, as before). */
 export const gray = {
-  '50': '#FBFBFB',
-  '100': '#F0F0F0',
-  '200': '#D3D3D3',
-  '300': '#B6B6B6',
-  '400': '#999999',
-  '500': '#D3D3D3',
-  // Secondary text: darkened from #808080 (3.8:1) to pass 4.5:1.
-  '600': '#6B6B6B',
-  '700': '#666666',
-  '800': '#4D4D4D',
-  '900': '#333333',
+  '50': p.neutral[50],
+  '100': p.neutral[100],
+  '200': p.neutral[200],
+  '300': p.neutral[300],
+  '400': p.neutral[400],
+  '500': p.neutral[200],
+  '600': p.neutral[600],
+  '700': p.neutral[700],
+  '800': p.neutral[800],
+  '900': p.neutral[900],
 };
 
 export const reserved = {
@@ -74,21 +80,17 @@ export const reserved = {
   '900': '#0C031C',
 };
 
+/** Forma's reservation theme for a mode: the single source of the brand's roles. */
+export const formaRoles = (mode: PaletteMode) => formaColors.reservation[mode];
+
 const getDesignTokens = (mode: PaletteMode) => ({
   palette: {
     mode,
     primary: {
-      light: brand[200],
-      main: brand[500],
-      dark: brand[800],
-      contrastText: brand[50],
-      ...(mode === 'dark' && {
-        // Dark text on the mid-tone: light text reached only 2.4:1.
-        contrastText: brand[900],
-        light: brand[300],
-        main: brand[400],
-        dark: brand[800],
-      }),
+      light: formaRoles(mode).accentSubtle,
+      main: formaRoles(mode).accent,
+      dark: formaRoles(mode).accentHover,
+      contrastText: formaRoles(mode).textOnAccent,
     },
     secondary: {
       light: secondary[50],
@@ -141,14 +143,12 @@ const getDesignTokens = (mode: PaletteMode) => ({
     },
     divider: mode === 'dark' ? alpha(gray[600], 0.3) : alpha(gray[300], 0.5),
     background: {
-      default: '#fff',
-      paper: gray[50],
-      ...(mode === 'dark' && { default: reserved[700], paper: reserved[600] }),
+      default: formaRoles(mode).surface,
+      paper: formaRoles(mode).canvas,
     },
     text: {
-      primary: gray[900],
-      secondary: gray[600],
-      ...(mode === 'dark' && { primary: '#fff', secondary: gray[300] }),
+      primary: formaRoles(mode).text,
+      secondary: formaRoles(mode).textMuted,
     },
     action: {
       selected: `${alpha(brand[200], 0.2)}`,
