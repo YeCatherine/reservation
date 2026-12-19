@@ -140,6 +140,39 @@ If given more time, the following features and improvements would be added:
 11. **Multi-browser and Device Support**
 12. **PWA Features:** Offline mode, push notifications, and mobile-friendly features.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    WEB["Web app / PWA (Vite, React, MUI)<br/>/book, /assistant, /schedule"]
+    REM["booking-remote<br/>module federation, rollback to built-in"]
+    MOB["Expo app (mobile/)<br/>book, agenda, assistant"]
+  end
+  subgraph Shared["Shared code"]
+    FORMA["packages/forma<br/>tokens, web + native components"]
+    DOM["src/booking, src/schedule<br/>domain rules"]
+    AS["src/assistant<br/>decision model, parser, planner, evals"]
+    CL["packages/api/src/client<br/>OpenAPI-typed client"]
+  end
+  API["packages/api (Node)<br/>REST + OpenAPI 3.1<br/>holds, idempotency, team roles"]
+  PG[("PostgreSQL 16<br/>exclusion constraints,<br/>unique live claim per slot")]
+  WEB --> FORMA
+  MOB --> FORMA
+  WEB --> DOM
+  MOB --> DOM
+  WEB --> AS
+  MOB --> AS
+  WEB -. optional .-> REM
+  WEB --> CL
+  MOB --> CL
+  REM --> CL
+  CL -->|HTTPS, bearer session| API
+  API -->|transactions, row locks| PG
+```
+
+Every write that changes a booking goes through one API; PostgreSQL decides races ([ADR 0002](docs/adr/0002-postgres-settles-claims.md)). The assistant proposes and the client confirms ([ADR 0006](docs/adr/0006-assistant-decides-without-llm.md)).
+
 ## Booking on the Reservation API (`/book`)
 
 `/book` is the client booking screen on the real Reservation API
