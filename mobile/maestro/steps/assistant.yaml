@@ -1,0 +1,64 @@
+# The booking assistant books, keeps and cancels a visit, each change only
+# after Confirm, on a simulator or emulator running Expo Go (see README
+# "Native app"). Run through maestro/ios/ or maestro/android/.
+# Needs Provider A's opening hours 10:00-11:00 Los Angeles on DATE
+# (YYYY-MM-DD) and SAID (the same day as "Sunday 27 December").
+appId: host.exp.exponent # replaced by the platform wrapper
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - clearKeychain
+- retry:
+    maxRetries: 3
+    commands:
+      - openLink: ${APP_URL}?__expo_disable_fab=1&__expo_disable_onboarding=1
+      - extendedWaitUntil:
+          visible: 'Continue as Client One|Sign out'
+          timeout: 30000
+- runFlow:
+    when:
+      visible: 'Sign out'
+    commands:
+      - tapOn: 'Sign out'
+      - extendedWaitUntil:
+          visible: 'Continue as Client One'
+          timeout: 15000
+- tapOn: 'Continue as Client One'
+- assertVisible: 'Signed in as Client One'
+- openLink: ${APP_URL}/--/assistant
+- extendedWaitUntil:
+    visible: 'Ask in your own words.*'
+    timeout: 15000
+# Book: a proposal, nothing written until Confirm.
+- tapOn: 'Message'
+- inputText: 'Book Provider A on ${DATE} at 10:15'
+- tapOn: 'Send'
+- extendedWaitUntil:
+    visible: 'Assistant: Book ${SAID}, 10:15 with Provider A\?'
+    timeout: 15000
+- tapOn: 'Confirm'
+- extendedWaitUntil:
+    visible: 'Assistant: Done: booked\.'
+    timeout: 15000
+# "Not now" keeps the visit.
+- tapOn: 'Message'
+- inputText: 'cancel my visit on ${DATE}'
+- tapOn: 'Send'
+- extendedWaitUntil:
+    visible: 'Assistant: Cancel your visit on ${SAID}, 10:15 with Provider A\?'
+    timeout: 15000
+- tapOn: 'Not now'
+- assertVisible: 'Assistant: OK, nothing changed\.'
+# Cancel for real.
+- tapOn: 'Message'
+- inputText: 'cancel my visit on ${DATE}'
+- tapOn: 'Send'
+- extendedWaitUntil:
+    visible: 'Proposed change: Cancel your visit on .*'
+    timeout: 15000
+- tapOn: 'Confirm'
+- extendedWaitUntil:
+    visible: 'Assistant: Done: cancelled\.'
+    timeout: 15000

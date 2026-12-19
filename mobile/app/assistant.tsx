@@ -181,6 +181,9 @@ export default function Assistant() {
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.page}
+      // One tap on Send (or Confirm) while the keyboard is up must act, not
+      // only close the keyboard.
+      keyboardShouldPersistTaps="handled"
     >
       <FormaText variant="caption">
         Ask in your own words. I only change a booking after you confirm it.

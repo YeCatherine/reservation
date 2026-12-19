@@ -313,10 +313,24 @@ Deep links: `<app>/--/book?provider=provider1&date=YYYY-MM-DD` opens that
 provider and day; `<app>/--/agenda` the agenda (`reservation://` in a
 build of the app, `exp://127.0.0.1:8091` in Expo Go).
 
-End-to-end flows (Maestro), with Provider A open 10:00–11:00 Pacific on DAY:
+End-to-end flows (Maestro), with Provider A open 10:00–11:00 Pacific on DAY
+(SAID is the same day as the assistant writes it):
 
-    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 mobile/maestro/ios
-    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 mobile/maestro/android
+    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 -e SAID="Thursday 17 December" mobile/maestro/ios
+    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 -e SAID="Thursday 17 December" mobile/maestro/android
+
+End Expo Go before a run (`xcrun simctl terminate booted host.exp.Exponent`,
+`adb shell am force-stop host.exp.exponent`): it keeps the last bundle
+across Maestro's `stopApp`, so a run could otherwise test old code.
+
+The assistant flow (`assistant.yaml`) books a visit in words, keeps it on
+"Not now" and cancels it, each change only after Confirm. Simulator and
+emulator only, not physical devices: iOS simulator (iPhone 18 Pro, iOS
+27.2) 4/4 and Android emulator (Medium_Phone) 3/3 on fresh bundles; each
+run left its booking cancelled in the API. It found that one tap on Send
+with the keyboard up only closed the keyboard (fixed with
+`keyboardShouldPersistTaps="handled"`). With Confirm not booking, the flow
+fails at "Done: booked."
 
 Offline: the agenda the app last loaded is kept on the device (per
 account, removed on sign-out), so after a restart with no connection it
