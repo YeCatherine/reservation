@@ -184,7 +184,7 @@ export function rescheduleReservation(
 
     const target = await db.query<{ startsAt: Date; same: boolean }>(
       `SELECT s.starts_at AS "startsAt", s.provider_id = cur.provider_id AS same
-       FROM slots s, slots cur WHERE s.id = $1 AND cur.id = $2`,
+       FROM slots s, slots cur WHERE s.id = $1 AND cur.id = $2 AND s.withdrawn_at IS NULL`,
       [toSlotId, own.slotId]
     );
     if (target.rowCount === 0) return { outcome: 'not-found' };

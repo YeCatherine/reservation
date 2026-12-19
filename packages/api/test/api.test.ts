@@ -489,6 +489,78 @@ describe('availability', () => {
       ).response.status
     ).toBe(409);
   });
+  it('withdraws hours whose reservations are only history, and keeps that history', async () => {
+    const created = await as(P1).POST('/availability', { body: window });
+    expect(created.response.status).toBe(201);
+    const slotId = (
+      await db.query(
+        'SELECT id FROM slots WHERE availability_id = $1 ORDER BY starts_at LIMIT 2',
+        [created.data!.id]
+      )
+    ).rows.map((r) => r.id as string);
+    // One reservation cancelled, one hold that ran out.
+    const cancelled = await as(C1).POST('/reservations', {
+      body: { slotId: slotId[0], idempotencyKey: 'history-cancelled' },
+    });
+    await as(C1).POST('/reservations/{reservationId}/cancel', {
+      params: { path: { reservationId: cancelled.data!.id } },
+    });
+    const lapsed = await as(C2).POST('/reservations', {
+      body: { slotId: slotId[1], idempotencyKey: 'history-lapsed' },
+    });
+    expect(lapsed.response.status).toBe(201);
+    now = new Date(now.getTime() + 31 * 60_000);
+
+    const withdrawn = await as(P1).DELETE('/availability/{availabilityId}', {
+      params: { path: { availabilityId: created.data!.id } },
+    });
+    expect(withdrawn.response.status).toBe(204);
+
+    // Gone for everyone: not listed, no slots, cannot be claimed.
+    const listed = await as(P1).GET('/availability');
+    expect(listed.data?.map((w) => w.id)).not.toContain(created.data!.id);
+    const slots = await as(C2).GET('/providers/{providerId}/slots', {
+      params: {
+        path: { providerId: P1 },
+        query: { from: window.startsAt, to: window.endsAt },
+      },
+    });
+    expect(slots.data).toEqual([]);
+    const claim = await as(C2).POST('/reservations', {
+      body: { slotId: slotId[0], idempotencyKey: 'after-withdraw' },
+    });
+    expect(claim.response.status).toBe(404);
+
+    // The clients' history stays.
+    const mine = await as(C1).GET('/reservations');
+    expect(mine.data?.find((r) => r.id === cancelled.data!.id)?.status).toBe(
+      'cancelled'
+    );
+
+    // The same hours can be published again.
+    const again = await as(P1).POST('/availability', { body: window });
+    expect(again.response.status).toBe(201);
+  });
+
+  it('still refuses to withdraw hours with a live hold or booking', async () => {
+    const created = await as(P1).POST('/availability', { body: window });
+    const slotId = (
+      await db.query(
+        'SELECT id FROM slots WHERE availability_id = $1 LIMIT 1',
+        [created.data!.id]
+      )
+    ).rows[0].id as string;
+    await as(C1).POST('/reservations', {
+      body: { slotId, idempotencyKey: 'live-hold-1' },
+    });
+    const refused = await as(P1).DELETE('/availability/{availabilityId}', {
+      params: { path: { availabilityId: created.data!.id } },
+    });
+    expect(refused.response.status).toBe(409);
+    expect(
+      (await as(P1).GET('/availability')).data?.map((w) => w.id)
+    ).toContain(created.data!.id);
+  });
 });
 
 describe('team', () => {

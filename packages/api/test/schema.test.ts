@@ -88,7 +88,7 @@ describe('fixtures', () => {
   });
 
   it('never touch schema_migrations', async () => {
-    expect(await count('schema_migrations')).toBe(4);
+    expect(await count('schema_migrations')).toBe(5);
   });
 });
 

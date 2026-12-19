@@ -83,7 +83,7 @@ export async function claimSlot(
   await db.query('BEGIN');
   try {
     const slot = await db.query<{ startsAt: Date }>(
-      'SELECT starts_at AS "startsAt" FROM slots WHERE id = $1',
+      'SELECT starts_at AS "startsAt" FROM slots WHERE id = $1 AND withdrawn_at IS NULL',
       [slotId]
     );
     if (slot.rowCount === 0) {

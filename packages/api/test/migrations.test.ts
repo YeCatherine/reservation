@@ -30,6 +30,7 @@ describe('migration files', () => {
       '0002_availability_slots',
       '0003_reservations',
       '0004_team_members',
+      '0005_soft_withdraw',
     ]);
     for (const m of all) expect(m.down.trim()).not.toBe('');
   });
@@ -73,7 +74,13 @@ describe('up and down', () => {
       'index:schema_migrations_pkey',
       'table:schema_migrations',
     ]);
-    expect(await migrateUp(db)).toEqual(['0001', '0002', '0003', '0004']);
+    expect(await migrateUp(db)).toEqual([
+      '0001',
+      '0002',
+      '0003',
+      '0004',
+      '0005',
+    ]);
     expect(await tables(db)).toEqual([
       'availability',
       'reservations',
@@ -84,6 +91,7 @@ describe('up and down', () => {
     ]);
     expect(await migrateUp(db)).toEqual([]); // idempotent
     expect(await migrateDown(db, { steps: Infinity })).toEqual([
+      '0005',
       '0004',
       '0003',
       '0002',
@@ -139,6 +147,7 @@ describe('up and down', () => {
       '0002',
       '0003',
       '0004',
+      '0005',
     ]);
     expect(await tables(db)).not.toContain('half_done');
   });
@@ -162,11 +171,17 @@ describe('up and down', () => {
     const other = await connect();
     try {
       const [a, b] = await Promise.all([migrateUp(db), migrateUp(other)]);
-      expect([...a, ...b].sort()).toEqual(['0001', '0002', '0003', '0004']);
+      expect([...a, ...b].sort()).toEqual([
+        '0001',
+        '0002',
+        '0003',
+        '0004',
+        '0005',
+      ]);
       const { rows } = await db.query(
         'SELECT count(*)::int AS n FROM schema_migrations'
       );
-      expect(rows[0].n).toBe(4);
+      expect(rows[0].n).toBe(5);
     } finally {
       await other.end();
     }

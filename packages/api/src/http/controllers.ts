@@ -178,6 +178,7 @@ export class ProvidersController {
               END AS status
        FROM slots s
        WHERE s.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3
+         AND s.withdrawn_at IS NULL
        ORDER BY s.starts_at`,
       [providerId, from, to, this.clock.now()]
     );
@@ -399,7 +400,7 @@ export class AvailabilityController {
   ) {
     const providerId = await calendarOf(this.pool, user, providerParam, 'view');
     const { rows } = await this.pool.query(
-      `${AVAILABILITY_VIEW} WHERE a.provider_id = $1 ORDER BY a.starts_at`,
+      `${AVAILABILITY_VIEW} WHERE a.provider_id = $1 AND a.withdrawn_at IS NULL ORDER BY a.starts_at`,
       [providerId]
     );
     return rows;
@@ -483,16 +484,55 @@ export class AvailabilityController {
       'manage'
     );
     const availabilityId = parseParam('availabilityId', idParam, UUID);
+    const now = this.clock.now();
+    const db = await this.pool.connect();
     try {
-      const { rowCount } = await this.pool.query(
-        'DELETE FROM availability WHERE id = $1 AND provider_id = $2',
+      await db.query('BEGIN');
+      const window = await db.query(
+        `SELECT id FROM availability
+          WHERE id = $1 AND provider_id = $2 AND withdrawn_at IS NULL
+          FOR UPDATE`,
         [availabilityId, providerId]
       );
-      if (rowCount === 0) throw new NotFoundException('No such window');
-    } catch (error) {
-      if (pgCode(error) === '23503')
+      if (window.rowCount === 0) throw new NotFoundException('No such window');
+      // Lock its reservations: a claim racing this withdrawal waits, then sees the window gone.
+      const held = await db.query<{ live: boolean }>(
+        `SELECT (r.status = 'confirmed' OR (r.status = 'held' AND r.hold_expires_at > $2)) AS live
+           FROM reservations r JOIN slots s ON s.id = r.slot_id
+          WHERE s.availability_id = $1
+          FOR UPDATE OF r`,
+        [availabilityId, now]
+      );
+      if (held.rows.some((r) => r.live))
         throw new ConflictException('Someone has reserved one of its slots');
+      if (held.rowCount === 0) {
+        await db.query('DELETE FROM availability WHERE id = $1', [
+          availabilityId,
+        ]);
+      } else {
+        // Only history points at these slots: keep it, hide the hours.
+        await db.query(
+          `UPDATE reservations r SET status = 'expired', updated_at = $2
+             FROM slots s
+            WHERE s.id = r.slot_id AND s.availability_id = $1
+              AND r.status = 'held' AND r.hold_expires_at <= $2`,
+          [availabilityId, now]
+        );
+        await db.query(
+          'UPDATE slots SET withdrawn_at = $2 WHERE availability_id = $1',
+          [availabilityId, now]
+        );
+        await db.query(
+          'UPDATE availability SET withdrawn_at = $2 WHERE id = $1',
+          [availabilityId, now]
+        );
+      }
+      await db.query('COMMIT');
+    } catch (error) {
+      await db.query('ROLLBACK');
       throw error;
+    } finally {
+      db.release();
     }
   }
 }
