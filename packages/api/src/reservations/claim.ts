@@ -103,9 +103,19 @@ export async function claimSlot(
     const { rows } = await db.query<Reservation>(
       `INSERT INTO reservations
          (slot_id, client_id, status, hold_expires_at, idempotency_key, created_at, updated_at)
-       VALUES ($1, $2, 'held', $3::timestamptz + make_interval(mins => $4), $5, $3, $3)
+       VALUES ($1, $2, 'held',
+               -- Never hold past the visit's start: a hold that outlives it could be confirmed late.
+               LEAST($3::timestamptz + make_interval(mins => $4), $6::timestamptz),
+               $5, $3, $3)
        RETURNING ${COLUMNS}`,
-      [slotId, clientId, now, holdMinutes, idempotencyKey]
+      [
+        slotId,
+        clientId,
+        now,
+        holdMinutes,
+        idempotencyKey,
+        slot.rows[0].startsAt,
+      ]
     );
     await db.query('COMMIT');
     return { outcome: 'held', reservation: rows[0] };

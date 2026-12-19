@@ -117,7 +117,9 @@ export function confirmHold(
       case 'expired':
         return { outcome: 'expired' };
     }
-    if (!own.holdExpiresAt || own.holdExpiresAt <= now) {
+    // Holds made before they were capped at the visit's start can outlive it:
+    // a visit already under way is never confirmed.
+    if (!own.holdExpiresAt || own.holdExpiresAt <= now || own.startsAt <= now) {
       await setStatus(db, own.id, 'expired', now);
       return { outcome: 'expired' };
     }

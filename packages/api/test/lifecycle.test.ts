@@ -74,6 +74,34 @@ describe('confirming a hold', () => {
     expect(await statusOf(r.id)).toBe('confirmed');
   });
 
+  it('never holds past the start of the visit, so it cannot be confirmed once the visit began', async () => {
+    // Held at 09:45 for the 10:00 visit: the hold ends at 10:00, not 10:15.
+    const r = await hold(`${FIXTURE_DATE} 10:00`, C1, minutes(45));
+    expect(r.holdExpiresAt?.toISOString()).toBe(minutes(60).toISOString());
+    const late = await confirmHold(
+      db,
+      { reservationId: r.id, clientId: C1 },
+      { now: minutes(70) }
+    );
+    expect(late.outcome).toBe('expired');
+    expect(await statusOf(r.id)).toBe('expired');
+  });
+
+  it('refuses to confirm an older hold that outlived the start of its visit', async () => {
+    const r = await hold(`${FIXTURE_DATE} 10:00`, C1, minutes(45));
+    // A hold written before holds were capped: it runs to 10:15.
+    await db.query(
+      'UPDATE reservations SET hold_expires_at = $2 WHERE id = $1',
+      [r.id, minutes(75)]
+    );
+    const late = await confirmHold(
+      db,
+      { reservationId: r.id, clientId: C1 },
+      { now: minutes(70) }
+    );
+    expect(late.outcome).toBe('expired');
+  });
+
   it('refuses a confirmation that arrives after the hold ran out, and frees the slot', async () => {
     const r = await hold('2026-06-12 11:00');
     expect(
