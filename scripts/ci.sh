@@ -24,6 +24,10 @@ npm -w @reservation/api run typecheck
 step "unit tests"
 npm run test:unit
 npm -w @forma/ui test
+# The host/remote contract of the booking micro-frontend, and the mobile app's
+# own units: the root Vitest only covers src/.
+npm -w @reservation/booking-remote test
+npm --prefix mobile test
 
 step "API: contract, integration and migration tests"
 npm -w @reservation/api test
@@ -61,5 +65,8 @@ npm run test:nobackend
 
 step "browser tests on the Reservation API (/book)"
 npm run test:api-e2e
+
+step "booking micro-frontend: remote, fallback and rollback in the browser"
+npx playwright test -c playwright.remote.config.ts
 
 step "all checks passed"
