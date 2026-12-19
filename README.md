@@ -173,6 +173,8 @@ A conversation on the same API as `/book`: "book Provider A tomorrow at 10am", "
 | Planner unit tests                                       | 9/9                                                                 |
 | Browser tests on the API (`tests-api/assistant.spec.ts`) | 2/2, three fresh runs; a build that acts without Confirm fails them |
 
+The native app has the same assistant (`mobile/app/assistant.tsx`, "Ask the assistant" on the booking screen): the understanding and planning modules are shared through Metro, the screen is native (Forma inputs and buttons, `accessibilityLiveRegion`, spoken replies, focus moved to the proposal). Its tests run the 62 eval requests under the app's Hermes-safe time-zone setup; iOS and Android bundles build. Not yet driven on a simulator.
+
 Known limitations: English only; the cases are written by the same author as the rules; no streaming or LLM fallback yet; moving keeps the provider.
 
 ## Provider schedule on the Reservation API (`/schedule`)

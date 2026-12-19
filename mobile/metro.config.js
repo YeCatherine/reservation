@@ -11,6 +11,7 @@ const config = getDefaultConfig(__dirname);
 const shared = [
   path.join(root, 'src/booking'),
   path.join(root, 'src/schedule'),
+  path.join(root, 'src/assistant'),
   path.join(root, 'packages/api/src/client'),
 ];
 

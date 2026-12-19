@@ -19,6 +19,7 @@ export default function RootLayout() {
             <Stack>
               <Stack.Screen name="index" options={{ title: 'Scheduling' }} />
               <Stack.Screen name="book" options={{ title: 'Book a visit' }} />
+              <Stack.Screen name="assistant" options={{ title: 'Assistant' }} />
               <Stack.Screen name="agenda" options={{ title: 'Agenda' }} />
             </Stack>
           </SessionProvider>

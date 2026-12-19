@@ -182,6 +182,9 @@ export default function Book() {
       <Button variant="secondary" onPress={() => router.push('/agenda')}>
         Your bookings
       </Button>
+      <Button variant="secondary" onPress={() => router.push('/assistant')}>
+        Ask the assistant
+      </Button>
 
       <FormaText variant="heading" accessibilityRole="header">
         Provider

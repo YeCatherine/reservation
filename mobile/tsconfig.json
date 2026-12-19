@@ -7,7 +7,9 @@
     "**/*.ts",
     "**/*.tsx",
     "../src/booking/alternatives.ts",
-    "../src/schedule/placement.ts"
+    "../src/schedule/placement.ts",
+    "../src/assistant/understand.ts",
+    "../src/assistant/plan.ts"
   ],
   "exclude": ["node_modules"]
 }
