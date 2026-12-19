@@ -4,6 +4,35 @@ import dayjs from 'dayjs';
 import { Provider, Reservation, Slot, User } from '../types';
 import { ALL_PROVIDERS, DATE_FORMAT, ReservationStatus } from '../consts';
 
+/** A record as Mirage returns it: the attributes plus update/destroy. */
+type MirageRecord<T> = T & {
+  attrs: T;
+  update(attrs: Partial<T>): MirageRecord<T>;
+  destroy(): void;
+};
+
+/** The collection accessors this server uses (schema.providers, ...). */
+interface MirageCollection<T> {
+  all(): { models: MirageRecord<T>[]; destroy(): void };
+  find(id: string): MirageRecord<T>;
+  findBy(query: Partial<T>): MirageRecord<T> | null;
+  where(test: (record: T) => boolean): unknown;
+  create(attrs: Partial<T>): MirageRecord<T>;
+}
+
+/**
+ * Mirage generates schema types from the model registry, but those types do
+ * not include the plural collection accessors this server reads. This
+ * describes the collections the dev server actually uses.
+ */
+type DevSchema = {
+  providers: MirageCollection<Provider>;
+  schedules: MirageCollection<Reservation>;
+  reservations: MirageCollection<Reservation>;
+  users: MirageCollection<User & { password: string }>;
+};
+const db = (schema: unknown) => schema as DevSchema;
+
 /**
  * Mirage js sever to emulate server on dev mode.
  */
@@ -197,19 +226,19 @@ export function makeServer({ environment = 'development' } = {}) {
       this.namespace = 'api';
       const providerAvailability: Record<string, Reservation[]> = {};
       this.get('/providers', (schema) => {
-        return schema.providers.all().models;
+        return db(schema).providers.all().models;
       });
 
       this.get('/providers/:id', (schema, request) => {
         const id = request.params.id;
-        return schema.providers.find(id);
+        return db(schema).providers.find(id);
       });
 
       this.get('/providers/:id/availability', (schema, request) => {
         const id = request.params.id;
 
         if (id === ALL_PROVIDERS) {
-          const providers = schema.providers.all().models as Provider[];
+          const providers = db(schema).providers.all().models as Provider[];
           providers.forEach((provider) => {
             if (!providerAvailability[provider.id]) {
               providerAvailability[provider.id] = provider.availability;
@@ -218,7 +247,7 @@ export function makeServer({ environment = 'development' } = {}) {
 
           return providerAvailability;
         }
-        const provider = schema.providers.findBy({ id });
+        const provider = db(schema).providers.findBy({ id });
         if (provider) {
           if (providerAvailability[provider.id]) {
             return providerAvailability[provider.id];
@@ -238,7 +267,7 @@ export function makeServer({ environment = 'development' } = {}) {
         const id = request.params.id;
 
         const attrs = JSON.parse(request.requestBody);
-        const provider = schema.providers.findBy({ id });
+        const provider = db(schema).providers.findBy({ id });
 
         if (provider) {
           // Check for duplicates
@@ -279,7 +308,7 @@ export function makeServer({ environment = 'development' } = {}) {
         const id = request.params.id;
         const date = request.params.date;
 
-        const provider = schema.providers.findBy({ id });
+        const provider = db(schema).providers.findBy({ id });
 
         if (provider) {
           provider.update({
@@ -299,7 +328,7 @@ export function makeServer({ environment = 'development' } = {}) {
       });
 
       this.get('/schedules', (schema) => {
-        const schedules = schema.schedules.all().models;
+        const schedules = db(schema).schedules.all().models;
         return schedules;
       });
 
@@ -307,50 +336,52 @@ export function makeServer({ environment = 'development' } = {}) {
         const attrs: Reservation[] = JSON.parse(request.requestBody);
 
         // Clear existing schedules before creating new ones
-        schema.schedules.all().destroy();
+        db(schema).schedules.all().destroy();
 
         // Create new schedules
         attrs.forEach((schedule) => {
-          schema.schedules.create(schedule);
+          db(schema).schedules.create(schedule);
         });
 
-        return schema.schedules.all().models;
+        return db(schema).schedules.all().models;
       });
 
       this.get('/reservations', (schema, request) => {
         // add possibility to search by date;
         const { date } = request.queryParams;
         if (date) {
-          const testDate = schema.reservations.all().models;
+          const testDate = db(schema).reservations.all().models;
           console.log('all reservations', testDate);
-          return schema.reservations.where((r) => r.date === date);
+          return db(schema).reservations.where((r) => r.date === date);
         } else {
-          return schema.reservations.all();
+          return db(schema).reservations.all();
         }
       });
 
       this.post('/reservations', (schema, request) => {
         const attrs = JSON.parse(request.requestBody);
-        return schema.reservations.create(attrs);
+        return db(schema).reservations.create(attrs);
       });
 
       this.patch('/reservations/:id', (schema, request) => {
         const newAttrs = JSON.parse(request.requestBody);
         const id = request.params.id;
-        const reservation = schema.reservations.find(id);
+        const reservation = db(schema).reservations.find(id);
         return reservation.update(newAttrs);
       });
 
       this.del('/reservations/:id', (schema, request) => {
         const id = request.params.id;
-        return schema.reservations.find(id).destroy();
+        db(schema).reservations.find(id).destroy();
+        // Same as before: no body, 204 No Content.
+        return new Response(204);
       });
 
       this.post('/auth/login', (schema, request) => {
         try {
           const { name, password } = JSON.parse(request.requestBody);
 
-          const user = schema.users.findBy({ name, password });
+          const user = db(schema).users.findBy({ name, password });
           if (user) {
             return new Response(
               200,

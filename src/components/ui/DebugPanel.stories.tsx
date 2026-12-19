@@ -1,7 +1,5 @@
 // create story for DebugPanel component
-import React from 'react';
-
-import { Meta, Story } from '@storybook/react';
+import type { Meta, StoryFn } from '@storybook/react';
 import DebugPanel, { DebugPanelProps } from './DebugPanel';
 
 export default {
@@ -9,7 +7,7 @@ export default {
   component: DebugPanel,
 } as Meta;
 
-const Template: Story<DebugPanelProps> = (args) => <DebugPanel {...args} />;
+const Template: StoryFn<DebugPanelProps> = (args) => <DebugPanel {...args} />;
 export const Default = Template.bind({});
 Default.args = {
   data: { key: 'value' },

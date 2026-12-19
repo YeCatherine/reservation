@@ -1,7 +1,8 @@
-import React from 'react';
-import { Story, Meta } from '@storybook/react';
+import type { Meta, StoryFn } from '@storybook/react';
 
-import CalendarMobile, { TCalendarMobileProps } from './CalendarMobile.tsx';
+import CalendarMobile, {
+  type TCalendarMobileProps,
+} from './CalendarMobile.tsx';
 import { DayProvider } from '../Calendar/context/DayContext';
 import { ProviderContextProvider } from '../Client/context/ProviderContext.tsx';
 import { AuthProvider } from '../Auth/context/AuthContext.tsx';
@@ -22,7 +23,7 @@ export default {
   ],
 } as Meta;
 
-const Template: Story<TCalendarMobileProps> = (args) => (
+const Template: StoryFn<TCalendarMobileProps> = (args) => (
   <CalendarMobile {...args} />
 );
 

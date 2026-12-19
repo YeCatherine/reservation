@@ -1,5 +1,4 @@
-import React from 'react';
-import { Meta, Story } from '@storybook/react';
+import type { Meta, StoryFn } from '@storybook/react';
 import TimeZoneSelector from './TimeZoneSelector';
 import { DayProvider } from '../Calendar/context/DayContext';
 
@@ -15,7 +14,7 @@ export default {
   ],
 } as Meta;
 
-const Template: Story = (args) => <TimeZoneSelector {...args} />;
+const Template: StoryFn = (args) => <TimeZoneSelector {...args} />;
 
 export const Default = Template.bind({});
 Default.args = {

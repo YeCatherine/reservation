@@ -12,7 +12,7 @@ import { useDay } from './context/DayContext';
 
 dayjs.extend(isSameOrBefore);
 
-type TCalendarMobileProps = {
+export type TCalendarMobileProps = {
   /**
    * Determines if the component is expanded
    */
