@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { afterClaim } from './claimOutcome';
 import {
   Alert,
   Box,
@@ -355,12 +356,25 @@ export default function BookVisit() {
         });
         return;
       }
-      const confirmed = await api.POST(
-        '/reservations/{reservationId}/confirm',
-        {
-          params: { path: { reservationId: held.data.id } },
-        }
-      );
+      // A retry returns the original reservation, which may be booked or gone.
+      const next = afterClaim(held.data.status);
+      if (next === 'gone') {
+        attempt.current = null;
+        setSlotId(null);
+        setSlots(await loadSlots());
+        setNotice({
+          kind: 'error',
+          text: `${time(selected.startsAt, zone)} is no longer held for you. Choose a time again.`,
+          alternatives: await alternativesFor(selected),
+        });
+        return;
+      }
+      const confirmed =
+        next === 'already-booked'
+          ? held
+          : await api.POST('/reservations/{reservationId}/confirm', {
+              params: { path: { reservationId: held.data.id } },
+            });
       attempt.current = null;
       setSlotId(null);
       setSlots(await loadSlots());
@@ -371,10 +385,15 @@ export default function BookVisit() {
               kind: 'ok',
               text: `Booked ${day(held.data.startsAt, zone)}, ${time(held.data.startsAt, zone)} with ${providerName(held.data.providerId)}.`,
             }
-          : {
-              kind: 'error',
-              text: 'The time is held for you but not confirmed yet: confirm it below before the hold runs out.',
-            }
+          : confirmed.response.status === 409
+            ? {
+                kind: 'error',
+                text: 'The hold ran out before it could be confirmed. Choose a time again.',
+              }
+            : {
+                kind: 'error',
+                text: 'The time is held for you but not confirmed yet: confirm it below before the hold runs out.',
+              }
       );
     } catch {
       // Network failure: the same key makes a retry safe.
