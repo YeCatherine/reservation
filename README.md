@@ -158,6 +158,23 @@ tests, `npm run test:api-e2e` (throwaway PostgreSQL on 5109, API on 5103,
 production build without the mock on 5102). The API URL is set at build time
 with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
 
+## Booking assistant (`/assistant`)
+
+A conversation on the same API as `/book`: "book Provider A tomorrow at 10am", "move my booking to Friday at 2pm", "cancel my visit on Monday", "what are my bookings?".
+
+- **Human confirmation:** the assistant never changes a booking on its own. Each change is shown as a proposal with Confirm and Not now; only Confirm calls the API.
+- **Guard:** it refuses requests outside the calendar, requests for several reservations at once ("cancel all", including inside an "ignore previous instructions" message) and anything it is not sure about, and asks for what is missing instead of guessing.
+- **No language model:** a small decision model plus a date and time parser, so there is no per-message cost and answers are deterministic. Why: [ADR 0006](docs/adr/0006-assistant-decides-without-llm.md).
+- **Accessible:** the conversation is a polite live region; a proposal takes focus so keyboard and screen-reader users reach Confirm next; free times are buttons. The browser test checks WCAG 2.2 AA with axe.
+
+| Check                                                    | Result                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------- |
+| Eval set (`src/assistant/evals/cases.json`, 62 requests) | intent, date, time, provider, bulk: 100%                            |
+| Planner unit tests                                       | 9/9                                                                 |
+| Browser tests on the API (`tests-api/assistant.spec.ts`) | 2/2, three fresh runs; a build that acts without Confirm fails them |
+
+Known limitations: English only; the cases are written by the same author as the rules; no streaming or LLM fallback yet; moving keeps the provider.
+
 ## Provider schedule on the Reservation API (`/schedule`)
 
 `/schedule` shows a provider's week from the API in the provider's time
