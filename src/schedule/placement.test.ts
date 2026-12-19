@@ -67,6 +67,20 @@ describe('placeWeek', () => {
     ]);
   });
 
+  it('never gives a slot a negative height on the night clocks go back', () => {
+    // Sunday 1 November 2026: Los Angeles repeats 01:00-02:00.
+    // 01:45 PDT to 01:00 PST is a real 15 minutes.
+    const placed = placeWeek(
+      [ev('fallback', '2026-11-01T08:45:00Z', '2026-11-01T09:00:00Z')],
+      '2026-11-01',
+      LA
+    );
+    const [seg] = placed;
+    expect(seg.startMin).toBe(105);
+    expect(seg.endMin).toBeGreaterThan(seg.startMin);
+    expect(seg.endMin - seg.startMin).toBe(15);
+  });
+
   it('ignores items outside the week', () => {
     expect(
       placeWeek(

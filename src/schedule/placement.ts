@@ -68,11 +68,17 @@ export function placeWeek<T extends Timed>(
       const from = Math.max(s, bounds[day]);
       const to = Math.min(e, bounds[day + 1]);
       if (from >= to) continue;
+      const startMin = wallMinutes(dayjs(from).tz(zone));
       segments.push({
         item,
         day,
-        startMin: wallMinutes(dayjs(from).tz(zone)),
-        endMin: to === bounds[day + 1] ? 1440 : wallMinutes(dayjs(to).tz(zone)),
+        startMin,
+        // Height is the real duration, not the wall-clock end: on the night
+        // clocks go back, 01:45 to 01:00 is 15 minutes, not -45.
+        endMin:
+          to === bounds[day + 1]
+            ? 1440
+            : Math.min(1440, startMin + Math.round((to - from) / 60_000)),
         lane: 0,
         lanes: 1,
         continuesBefore: s < bounds[day],
