@@ -28,7 +28,8 @@
     "test:matrix": "playwright test -c playwright.matrix.config.ts",
     "test:api-e2e": "playwright test -c playwright.api.config.ts",
     "test:visual": "playwright test -c playwright.visual.config.ts",
-    "test:visual:update": "playwright test -c playwright.visual.config.ts --update-snapshots"
+    "test:visual:update": "playwright test -c playwright.visual.config.ts --update-snapshots",
+    "perf": "lhci collect --config=lighthouserc.cjs && lhci assert --config=lighthouserc.cjs"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",
@@ -53,6 +54,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
     "@chromatic-com/storybook": "^1.5.0",
+    "@lhci/cli": "^0.18.0",
     "@playwright/test": "^1.66.0",
     "@rollup/plugin-commonjs": "^25.0.7",
     "@storybook/addon-docs": "^8.1.5",

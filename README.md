@@ -33,24 +33,24 @@ providers and clients.
 
 ### Commands
 
-| Task                         | Command                      | Notes                                                       |
-| ---------------------------- | ---------------------------- | ----------------------------------------------------------- |
-| Install                      | `npm ci`                     | Clean install from the lockfile                             |
-| Dev server (with Mirage API) | `npm run dev`                | Vite on <http://localhost:5173>; `-- --port <n>` to change  |
-| Type check + build           | `npm run build`              | `tsc` then `vite build` into `dist/`                        |
-| Preview production build     | `npm run preview`            | Serves `dist/`                                              |
-| Lint                         | `npm run lint`               | ESLint, zero warnings allowed                               |
-| Format                       | `npm run format`             | Prettier (write); staged `*.ts(x)` are formatted on commit  |
-| End-to-end tests             | `npm test`                   | Playwright; starts Vite on port 5101 (`E2E_PORT` to change) |
-| Unit tests (app)             | `npm run test:unit`          | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles` |
-| Storybook                    | `npm run storybook`          | <http://localhost:6006>                                     |
-| Static Storybook             | `npm run build-storybook`    | Output in `storybook-static/`                               |
-| Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)     |
-| Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                     |
+| Task                         | Command                      | Notes                                                                                                                                                                                              |
+| ---------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install                      | `npm ci`                     | Clean install from the lockfile                                                                                                                                                                    |
+| Dev server (with Mirage API) | `npm run dev`                | Vite on <http://localhost:5173>; `-- --port <n>` to change                                                                                                                                         |
+| Type check + build           | `npm run build`              | `tsc` then `vite build` into `dist/`                                                                                                                                                               |
+| Preview production build     | `npm run preview`            | Serves `dist/`                                                                                                                                                                                     |
+| Lint                         | `npm run lint`               | ESLint, zero warnings allowed                                                                                                                                                                      |
+| Format                       | `npm run format`             | Prettier (write); staged `*.ts(x)` are formatted on commit                                                                                                                                         |
+| End-to-end tests             | `npm test`                   | Playwright; starts Vite on port 5101 (`E2E_PORT` to change)                                                                                                                                        |
+| Unit tests (app)             | `npm run test:unit`          | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles`                                                                                                                                        |
+| Storybook                    | `npm run storybook`          | <http://localhost:6006>                                                                                                                                                                            |
+| Static Storybook             | `npm run build-storybook`    | Output in `storybook-static/`                                                                                                                                                                      |
+| Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)                                                                                                                                            |
+| Lighthouse budgets           | `npm run perf`               | Mock-API production build, 3 runs of /login, /client, /provider: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 310 KB, total ≤ 380 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
+| Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                                                                                                                                                            |
 
-**Known failing (inherited, being fixed):** `npm run build` stops at the `tsc` step (79 type errors in `src/`, all
-inherited from `main`; `scripts/typecheck-ratchet.mjs` fails if the count grows). `npx vite build` produces a working
-bundle in the meantime. Lint is clean.
+**Build:** `npm run build` passes: `tsc` reports 0 errors (79 inherited from `main` were fixed) and
+`scripts/typecheck-ratchet.mjs` fails if any new one appears. Lint is clean.
 
 The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
 `VITE_USE_MOCK_API=true`, which the committed `.env` sets because there is no real backend yet; Mirage is then loaded

@@ -32,3 +32,5 @@ test-results/*
 storybook-static
 tests-storybook/__screenshots__
 test-results-matrix/
+# Lighthouse CI runs (npm run perf)
+.lighthouseci/
