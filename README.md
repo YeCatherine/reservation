@@ -173,6 +173,28 @@ flowchart LR
 
 Every write that changes a booking goes through one API; PostgreSQL decides races ([ADR 0002](docs/adr/0002-postgres-settles-claims.md)). The assistant proposes and the client confirms ([ADR 0006](docs/adr/0006-assistant-decides-without-llm.md)).
 
+## Accounts and sign-in (Reservation API)
+
+`POST /auth/register` creates an account (handle, display name, role,
+time zone, password of 12–128 characters) and signs it in;
+`POST /auth/login` signs in with handle and password. Both answer a
+12-hour bearer session signed with `API_SECRET`.
+
+- **Storage:** scrypt (N=2^15, r=8, p=1, 16-byte salt) from `node:crypto`,
+  in a `credentials` table apart from `users`, so no ordinary user query
+  carries a hash. Hashes with older cost settings are replaced after the
+  next successful sign-in.
+- **Guessing:** 5 wrong passwords for one handle in 15 minutes lock it until
+  the window ends (`429` with `Retry-After`). Sign-in locks the handle's
+  throttle row before checking the password, so parallel guesses are
+  counted one by one: 12 sent at once give exactly 5 `401` and 7 `429`.
+- **No account probing:** an unknown handle gets the same `401`, costs the
+  same scrypt check, and is throttled the same way.
+- **Demo:** fixture accounts (`provider1`, `provider2`, `client1`,
+  `client2`) have the password `local-demo-password`; they exist only in
+  local and throwaway databases. `POST /auth/demo-login` still works when the
+  API runs with `DEMO_LOGIN=true` (refused in production).
+
 ## Booking on the Reservation API (`/book`)
 
 `/book` is the client booking screen on the real Reservation API

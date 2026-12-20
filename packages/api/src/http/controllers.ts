@@ -17,6 +17,9 @@ import {
   UseGuards,
   Body,
   Header,
+  HttpException,
+  HttpStatus,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { claimSlot } from '../reservations/claim';
 import {
@@ -25,6 +28,7 @@ import {
   rescheduleReservation,
 } from '../reservations/lifecycle';
 import { AuthGuard, CurrentUser, issueToken, requireRole } from './auth';
+import { register, signIn, type NewAccount } from './signin';
 import {
   type ApiConfig,
   type Clock,
@@ -121,6 +125,51 @@ export class AuthController {
       this.clock.now()
     );
     return { token, expiresAt, user: rows[0] };
+  }
+
+  @Post('auth/register')
+  @HttpCode(201)
+  async register(@Body() body: unknown) {
+    const account = parseBody<NewAccount>('Register', body);
+    const result = await register(this.pool, account, this.clock.now());
+    if (result.outcome === 'handle-taken')
+      throw new ConflictException('That handle is taken');
+    if (result.outcome === 'bad-timezone')
+      throw new BadRequestException('Unknown time zone');
+    return this.session(result.user);
+  }
+
+  @Post('auth/login')
+  @HttpCode(200)
+  async login(
+    @Body() body: unknown,
+    @Res({ passthrough: true })
+    response: { setHeader(name: string, value: string): unknown }
+  ) {
+    const { handle, password } = parseBody<{
+      handle: string;
+      password: string;
+    }>('Login', body);
+    const result = await signIn(this.pool, handle, password, this.clock.now());
+    if (result.outcome === 'throttled') {
+      response.setHeader('Retry-After', String(result.retryAfterSeconds));
+      throw new HttpException(
+        'Too many wrong passwords. Try again later.',
+        HttpStatus.TOO_MANY_REQUESTS
+      );
+    }
+    if (result.outcome === 'wrong')
+      throw new UnauthorizedException('Wrong handle or password');
+    return this.session(result.user);
+  }
+
+  private session(user: User) {
+    const { token, expiresAt } = issueToken(
+      this.config.secret,
+      user.id,
+      this.clock.now()
+    );
+    return { token, expiresAt, user };
   }
 
   @Get('me')

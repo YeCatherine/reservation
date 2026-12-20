@@ -16,7 +16,12 @@ import {
   it,
 } from 'vitest';
 import { createReservationClient, type ReservationClient } from '../src/client';
-import { FIXTURE_DATE, resetFixtures, users } from '../src/db/fixtures';
+import {
+  FIXTURE_DATE,
+  FIXTURE_PASSWORD,
+  resetFixtures,
+  users,
+} from '../src/db/fixtures';
 import { migrateDown, migrateUp } from '../src/db/migrate';
 import { issueToken } from '../src/http/auth';
 import { createApi } from '../src/http/app';
@@ -174,6 +179,148 @@ describe('signing in', () => {
     });
     expect(bad.response.status).toBe(400);
     expect(JSON.stringify(bad.error)).toContain('admin');
+  });
+});
+
+describe('password sign-in', () => {
+  const login = (handle: string, password: string) =>
+    client().POST('/auth/login', { body: { handle, password } });
+
+  it('signs in with handle and password, without exposing the hash', async () => {
+    const { data, response } = await login('provider1', FIXTURE_PASSWORD);
+    expect(response.status).toBe(200);
+    expect(data?.user).toMatchObject({ id: P1, role: 'provider' });
+    expect(JSON.stringify(data)).not.toMatch(/scrypt|password/i);
+    expect((await client(data!.token).GET('/me')).data?.id).toBe(P1);
+  });
+
+  it('answers a wrong password and an unknown handle the same way', async () => {
+    const wrong = await login('client1', 'not-the-password');
+    const unknown = await login('nobody', FIXTURE_PASSWORD);
+    expect(wrong.response.status).toBe(401);
+    expect(unknown.response.status).toBe(401);
+    expect(wrong.error).toEqual(unknown.error);
+  });
+
+  it('locks a handle for the rest of the window after 5 wrong passwords', async () => {
+    for (let i = 0; i < 5; i++)
+      expect((await login('client1', 'wrong-' + i)).response.status).toBe(401);
+    const locked = await login('client1', FIXTURE_PASSWORD);
+    expect(locked.response.status).toBe(429);
+    expect(locked.response.headers.get('retry-after')).toBe('900');
+    // Other handles are not affected.
+    expect((await login('client2', FIXTURE_PASSWORD)).response.status).toBe(
+      200
+    );
+    now = minutes(10);
+    expect(
+      (await login('client1', FIXTURE_PASSWORD)).response.headers.get(
+        'retry-after'
+      )
+    ).toBe('300');
+    now = minutes(6);
+    expect((await login('client1', FIXTURE_PASSWORD)).response.status).toBe(
+      200
+    );
+  });
+
+  it('a success clears earlier failures', async () => {
+    for (let i = 0; i < 4; i++) await login('client1', 'wrong-' + i);
+    expect((await login('client1', FIXTURE_PASSWORD)).response.status).toBe(
+      200
+    );
+    for (let i = 0; i < 4; i++)
+      expect((await login('client1', 'wrong-' + i)).response.status).toBe(401);
+  });
+
+  it('parallel guesses cannot get past the limit', async () => {
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => login('client2', 'guess-' + i))
+    );
+    const statuses = answers.map((a) => a.response.status).sort();
+    expect(statuses.filter((s) => s === 401)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(7);
+    const { rows } = await db.query(
+      "SELECT failures FROM sign_in_throttle WHERE handle = 'client2'"
+    );
+    expect(rows[0].failures).toBe(5);
+    expect((await login('client2', FIXTURE_PASSWORD)).response.status).toBe(
+      429
+    );
+  });
+
+  it('throttles unknown handles too, so a lockout does not reveal an account', async () => {
+    for (let i = 0; i < 5; i++) await login('ghost_user', 'x' + i);
+    expect((await login('ghost_user', 'x')).response.status).toBe(429);
+  });
+});
+
+describe('creating an account', () => {
+  const body = {
+    handle: 'new_client',
+    displayName: '  New Client ',
+    password: 'a long enough passphrase',
+    role: 'client' as const,
+    timezone: 'Europe/Berlin',
+  };
+
+  it('creates the account, signs it in and stores only a hash', async () => {
+    const { data, response } = await client().POST('/auth/register', { body });
+    expect(response.status).toBe(201);
+    expect(data?.user).toMatchObject({
+      handle: 'new_client',
+      displayName: 'New Client',
+      role: 'client',
+      timezone: 'Europe/Berlin',
+    });
+    expect((await client(data!.token).GET('/me')).data?.handle).toBe(
+      'new_client'
+    );
+    const { rows } = await db.query(
+      'SELECT password_hash FROM credentials WHERE user_id = $1',
+      [data!.user.id]
+    );
+    expect(rows[0].password_hash).toMatch(/^scrypt\$32768\$8\$1\$/);
+    expect(rows[0].password_hash).not.toContain(body.password);
+    const again = await client().POST('/auth/login', {
+      body: { handle: 'new_client', password: body.password },
+    });
+    expect(again.response.status).toBe(200);
+  });
+
+  it('refuses a taken handle, a short password, an unknown zone and extra fields', async () => {
+    expect(
+      (
+        await client().POST('/auth/register', {
+          body: { ...body, handle: 'client1' },
+        })
+      ).response.status
+    ).toBe(409);
+    expect(
+      (
+        await client().POST('/auth/register', {
+          body: { ...body, password: 'short' },
+        })
+      ).response.status
+    ).toBe(400);
+    expect(
+      (
+        await client().POST('/auth/register', {
+          body: { ...body, timezone: 'Mars/Base' },
+        })
+      ).response.status
+    ).toBe(400);
+    expect(
+      (
+        await client().POST('/auth/register', {
+          body: { ...body, role: 'admin' } as never,
+        })
+      ).response.status
+    ).toBe(400);
+    const { rows } = await db.query(
+      "SELECT count(*)::int AS n FROM users WHERE handle = 'new_client'"
+    );
+    expect(rows[0].n).toBe(0);
   });
 });
 

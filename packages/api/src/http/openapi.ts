@@ -84,6 +84,44 @@ export const schemas = {
     required: ['handle'],
     properties: { handle: { type: 'string', minLength: 1, maxLength: 64 } },
   },
+  Login: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['handle', 'password'],
+    properties: {
+      handle: { type: 'string', pattern: '^[a-z0-9_-]{3,32}$' },
+      password: { type: 'string', minLength: 1, maxLength: 128 },
+    },
+  },
+  Register: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['handle', 'displayName', 'password', 'role'],
+    properties: {
+      handle: {
+        type: 'string',
+        pattern: '^[a-z0-9_-]{3,32}$',
+        description: 'Lowercase letters, digits, - and _, 3 to 32 characters.',
+      },
+      displayName: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 80,
+        pattern: '\\S',
+      },
+      password: {
+        type: 'string',
+        minLength: 12,
+        maxLength: 128,
+        description: 'At least 12 characters. Stored as a scrypt hash.',
+      },
+      role: { type: 'string', enum: ['provider', 'client'] },
+      timezone: {
+        type: 'string',
+        description: 'IANA zone, e.g. Europe/Berlin. Defaults to UTC.',
+      },
+    },
+  },
   Session: {
     type: 'object',
     additionalProperties: false,
@@ -253,6 +291,45 @@ export const document = {
           200: { description: 'Signed in.', content: json(ref('Session')) },
           400: error('Invalid body.'),
           404: error('No such demo user, or demo sign-in is off.'),
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        operationId: 'register',
+        description:
+          'Creates an account with a password and signs it in. The password is stored as a scrypt hash, never in clear.',
+        requestBody: { required: true, content: json(ref('Register')) },
+        responses: {
+          201: {
+            description: 'Account created and signed in.',
+            content: json(ref('Session')),
+          },
+          400: error('Invalid body or unknown time zone.'),
+          409: error('That handle is taken.'),
+        },
+      },
+    },
+    '/auth/login': {
+      post: {
+        operationId: 'login',
+        description:
+          'Signs in with handle and password. After 5 wrong passwords for one handle in 15 minutes, answers 429 with Retry-After until the window ends. The same answer for an unknown handle and a wrong password.',
+        requestBody: { required: true, content: json(ref('Login')) },
+        responses: {
+          200: { description: 'Signed in.', content: json(ref('Session')) },
+          400: error('Invalid body.'),
+          401: error('Wrong handle or password.'),
+          429: {
+            description: 'Too many wrong passwords for this handle.',
+            headers: {
+              'Retry-After': {
+                description: 'Seconds until sign-in is allowed again.',
+                schema: { type: 'integer', minimum: 1 },
+              },
+            },
+            content: json(ref('Error')),
+          },
         },
       },
     },

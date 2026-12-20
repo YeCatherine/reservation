@@ -5,6 +5,17 @@
  * always produces identical rows.
  */
 import type { Client } from 'pg';
+import { hashPassword } from '../http/passwords';
+
+/**
+ * Password of every fixture account (local demo and tests only; these
+ * accounts exist only in throwaway and local databases).
+ */
+export const FIXTURE_PASSWORD = 'local-demo-password';
+// One scrypt per process: every fixture user shares this hash.
+let fixtureHash: Promise<string> | undefined;
+const fixturePasswordHash = () =>
+  (fixtureHash ??= hashPassword(FIXTURE_PASSWORD));
 
 export const FIXTURE_DATE = '2026-06-10';
 
@@ -105,6 +116,8 @@ const reservations = [
 
 /** Data tables in dependency order (schema_migrations is never touched). */
 export const DATA_TABLES = [
+  'sign_in_throttle',
+  'credentials',
   'team_members',
   'reservations',
   'slots',
@@ -121,6 +134,10 @@ export async function resetFixtures(db: Client): Promise<void> {
       await db.query(
         'INSERT INTO users (id, handle, display_name, role, timezone) VALUES ($1, $2, $3, $4, $5)',
         [u.id, u.handle, u.displayName, u.role, u.timezone]
+      );
+      await db.query(
+        'INSERT INTO credentials (user_id, password_hash) VALUES ($1, $2)',
+        [u.id, await fixturePasswordHash()]
       );
     }
     for (const [provider, { tz, days }] of Object.entries(windows)) {
