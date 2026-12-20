@@ -68,7 +68,14 @@ export async function createApi(deps: ApiDeps): Promise<INestApplication> {
     throw new Error('The token secret must be at least 32 characters');
   const app = await NestFactory.create(ApiModule.with(deps), {
     logger: deps.logger ? ['error', 'warn', 'log'] : false,
-    cors: deps.corsOrigins?.length ? { origin: deps.corsOrigins } : false,
+    cors: deps.corsOrigins?.length
+      ? {
+          origin: deps.corsOrigins,
+          // Browsers hide other response headers from cross-origin pages; the
+          // sign-in screen reads Retry-After to say when to try again.
+          exposedHeaders: ['Retry-After'],
+        }
+      : false,
   });
   (
     app.getHttpAdapter().getInstance() as { disable(name: string): void }

@@ -218,6 +218,7 @@ export default function ProviderSchedule() {
         </Typography>
         <SignIn
           title="Sign in as a provider"
+          role="provider"
           accounts={[
             { handle: 'provider1', label: 'Provider A' },
             { handle: 'provider2', label: 'Provider B' },
