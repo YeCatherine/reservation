@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signInError } from './SignIn';
+import { signInError } from '../src/client';
 
 describe('signInError', () => {
   it('names the problem for each answer', () => {

@@ -19,6 +19,11 @@ export type Availability = Schemas['Availability'];
 export type TeamMember = Schemas['TeamMember'];
 export type SharedCalendar = Schemas['SharedCalendar'];
 export type ApiError = Schemas['Error'];
+export {
+  SERVICE_UNREACHABLE,
+  signInError,
+  type SignInMode,
+} from './signInMessages';
 
 export function createReservationClient(
   baseUrl: string,

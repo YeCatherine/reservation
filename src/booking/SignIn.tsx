@@ -9,34 +9,14 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import {
+  SERVICE_UNREACHABLE,
+  signInError,
+  type SignInMode,
+} from '@reservation/api/client';
 import { api, type Session } from './session';
 
 export type DemoAccount = { handle: string; label: string };
-type Mode = 'sign-in' | 'register';
-
-const OFFLINE =
-  'The booking service cannot be reached. Check your connection and try again.';
-
-/** The message for a failed sign-in or sign-up, from the API's answer. */
-export function signInError(
-  mode: Mode,
-  status: number | undefined,
-  retryAfter: string | null
-): string {
-  if (status === undefined) return OFFLINE;
-  if (status === 429) {
-    const minutes = Math.max(1, Math.ceil(Number(retryAfter ?? 60) / 60));
-    return `Too many wrong passwords. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
-  }
-  if (mode === 'sign-in' && status === 401) return 'Wrong handle or password.';
-  if (mode === 'register' && status === 409)
-    return 'That handle is taken. Choose another one.';
-  if (status === 400)
-    return mode === 'register'
-      ? 'Check the fields: handle 3–32 lowercase letters, digits, - or _; password at least 12 characters.'
-      : 'Enter your handle and password.';
-  return 'Something went wrong. Try again.';
-}
 
 /**
  * Sign-in to the Reservation API: handle and password, or a new account.
@@ -56,7 +36,7 @@ export default function SignIn({
   onSignedIn: (s: Session) => void;
 }) {
   const id = useId();
-  const [mode, setMode] = useState<Mode>('sign-in');
+  const [mode, setMode] = useState<SignInMode>('sign-in');
   const [handle, setHandle] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -106,7 +86,7 @@ export default function SignIn({
     if (!data) {
       setError(
         failed && 'message' in failed && failed.message === 'offline'
-          ? OFFLINE
+          ? SERVICE_UNREACHABLE
           : 'Demo sign-in is not available on this server.'
       );
       return;

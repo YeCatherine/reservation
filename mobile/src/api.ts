@@ -5,8 +5,10 @@ export type {
   Availability,
   Reservation,
   Slot,
+  SignInMode,
   User,
 } from '../../packages/api/src/client';
+export { signInError } from '../../packages/api/src/client';
 
 /**
  * The Reservation API (packages/api). The Android emulator reaches the

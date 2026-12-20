@@ -327,7 +327,7 @@ React 18; `metro.config.js` resolves the shared files' imports from
 
 Run it against a local API (Expo Go on a simulator or emulator):
 
-    PORT=5106 E2E_PG_PORT=5108 bash scripts/serve-api-e2e.sh   # throwaway DB, demo sign-in
+    PORT=5106 E2E_PG_PORT=5108 bash scripts/serve-api-e2e.sh   # throwaway DB, fixture accounts
     adb reverse tcp:5106 tcp:5106 && adb reverse tcp:8091 tcp:8091   # Android only
     cd mobile && EXPO_PUBLIC_RESERVATION_API_URL=http://127.0.0.1:5106 npx expo start --port 8091
 
@@ -344,6 +344,15 @@ End-to-end flows (Maestro), with Provider A open 10:00–11:00 Pacific on DAY
 End Expo Go before a run (`xcrun simctl terminate booted host.exp.Exponent`,
 `adb shell am force-stop host.exp.exponent`): it keeps the last bundle
 across Maestro's `stopApp`, so a run could otherwise test old code.
+
+Sign-in (`password-sign-in.yaml`): a wrong password is answered plainly,
+the right one opens the booking screen, and a new client account can be
+created and is signed in at once. The fields carry the platform's
+username / password hints, so iOS offers to save the password and to
+suggest a strong one (the flow declines both; they are system sheets,
+closed by position). Pass a handle no account has: `-e NEW=<handle>`.
+Simulator and emulator only, not physical devices: iOS simulator 3/3,
+Android emulator 3/3.
 
 The assistant flow (`assistant.yaml`) books a visit in words, keeps it on
 "Not now" and cancels it, each change only after Confirm. Simulator and
