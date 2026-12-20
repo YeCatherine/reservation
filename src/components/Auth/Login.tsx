@@ -42,12 +42,12 @@ const Login: React.FC = () => {
   };
 
   return (
-    <Container component="main" maxWidth="xs">
+    <Container maxWidth="xs">
       <Paper
         elevation={3}
         style={{ padding: '3rem', marginTop: '2rem', marginBottom: '3rem' }}
       >
-        <Typography variant="h5" align="center">
+        <Typography variant="h5" component="h2" align="center">
           Choose Account Type
         </Typography>
         <ToggleButtonGroup
@@ -87,13 +87,14 @@ const Login: React.FC = () => {
                 },
               }}
             >
-              <Typography variant="subtitle1">
+              {/* subtitle1 renders an h6 by default: not a heading here. */}
+              <Typography variant="subtitle1" component="span">
                 {type === 'provider' ? 'Provider' : 'Client'}
               </Typography>
             </ToggleButton>
           ))}
         </ToggleButtonGroup>
-        <Typography variant="subtitle1" align="center">
+        <Typography variant="subtitle1" component="p" align="center">
           Hello {accountType}!
         </Typography>
         <Typography

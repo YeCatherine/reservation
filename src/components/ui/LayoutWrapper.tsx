@@ -31,7 +31,10 @@ const LayoutWrapper: React.FC<LayoutWrapperProps> = ({ children }) => {
       <Hero />
       <Box sx={{ bgcolor: 'background.default' }}>
         <Divider />
-        {children}
+        {/* The one main landmark: "skip to content" for screen readers. */}
+        <Box component="main" id="main">
+          {children}
+        </Box>
         <Divider />
         <FAQ />
         <Footer />

@@ -66,7 +66,7 @@ const CalendarMobile: React.FC<TCalendarMobileProps> = ({
             <ArrowBack />
           </IconButton>
         )}
-        <Typography variant="h6" sx={{ mx: 2 }}>
+        <Typography variant="h6" component="h2" sx={{ mx: 2 }}>
           {selectedDate.format('MMMM DD, YYYY')}
         </Typography>
         <IconButton aria-label="Next day" onClick={handleNextDay}>

@@ -88,4 +88,67 @@ test.describe('axe, WCAG 2.2 A and AA', () => {
     await page.goto('/no-such-page');
     await expectNoViolations(page, '404');
   });
+
+  test('access denied page', async ({ page }) => {
+    await page.goto('/provider');
+    await expect(
+      page.getByRole('heading', { name: 'Access Denied' })
+    ).toBeVisible();
+    await expectNoViolations(page, 'access denied');
+  });
+});
+
+test.describe('system dark preference (prefers-color-scheme: dark)', () => {
+  // The app theme stays light, but the browser's own defaults (plain links)
+  // follow the system scheme unless the app styles them.
+  test.use({ colorScheme: 'dark', reducedMotion: 'reduce' });
+
+  test('access denied page', async ({ page }) => {
+    await page.goto('/provider');
+    await expect(
+      page.getByRole('heading', { name: 'Access Denied' })
+    ).toBeVisible();
+    await expectNoViolations(page, 'access denied, system dark');
+  });
+});
+
+/**
+ * Page structure that WCAG tags do not cover but screen-reader users rely
+ * on (Lighthouse flags the same rules): one main landmark to jump to, and
+ * headings that do not skip levels.
+ */
+test.describe('page structure', () => {
+  const STRUCTURE = [
+    'landmark-one-main',
+    'landmark-no-duplicate-main',
+    'heading-order',
+    'page-has-heading-one',
+  ];
+
+  async function expectStructure(page: Page, label: string) {
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(STRUCTURE)
+      .analyze();
+    expect(
+      violations.flatMap((v) =>
+        v.nodes.map((n) => `${label}: ${v.id} ${n.target.join(' ')}`)
+      )
+    ).toEqual([]);
+  }
+
+  test('login, client, provider, access denied and 404', async ({ page }) => {
+    await page.goto('/login');
+    await expectStructure(page, 'login');
+    await page.goto('/provider');
+    await expect(
+      page.getByRole('heading', { name: 'Access Denied' })
+    ).toBeVisible();
+    await expectStructure(page, 'access denied');
+    await page.goto('/no-such-page');
+    await expectStructure(page, '404');
+    await loginAs(page, 'client');
+    await expectStructure(page, 'client');
+    await loginAs(page, 'provider');
+    await expectStructure(page, 'provider');
+  });
 });
