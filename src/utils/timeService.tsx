@@ -6,14 +6,14 @@
 // import utc from 'dayjs/plugin/utc';
 // import timezone from 'dayjs/plugin/timezone';
 import { DATE_TIME_FORMAT } from '../consts';
-import { Reservation } from '../types';
+import { Slot } from '../types';
 
 // dayjs.extend(utc);
 // dayjs.extend(timezone);
 import dayjs, { guessTZ } from './dayJs.ts';
 
 export const prepareTimeSlotPeriod = (
-  timeSlot: Reservation,
+  timeSlot: { date: string; slot?: Slot[] } | null,
   timezone = guessTZ
 ) => {
   if (!timeSlot || !timeSlot.slot || !timeSlot.slot[0])

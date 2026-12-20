@@ -281,7 +281,7 @@ reopened offline). Installation in Safari and Firefox is not tested.
 `bash scripts/ci.sh` runs every check from a fresh install, the same way locally and in `.github/workflows/ci.yml`:
 
 1. `npm ci`, ESLint (no warnings allowed), Prettier.
-2. Types: Forma and the API must have none. The web app still has type errors inherited from `main`; `scripts/typecheck-ratchet.mjs` fails when their number grows past `scripts/typecheck-baseline.json`.
+2. Types: Forma, the API and the web app must have none. The 79 type errors the web app inherited from `main` are fixed; `scripts/typecheck-ratchet.mjs` (baseline 0 in `scripts/typecheck-baseline.json`) keeps it that way.
 3. Unit tests (app and Forma web and native), then the API's contract, integration and migration tests.
 4. Migrations and the fixture reset through the CLI: reset, status, roll back all, migrate, seed.
 5. `vite build` and the Forma build, then the Playwright suites (mock API, and the production build without a backend).

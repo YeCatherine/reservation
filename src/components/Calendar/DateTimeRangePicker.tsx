@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { LocalizationProvider, TimePicker } from '@mui/x-date-pickers';
-import { Button, Grid, TextField } from '@mui/material';
+import { Button, Grid } from '@mui/material';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs, { Dayjs, guessTZ } from '../../utils/dayJs.ts';
 import { DATE_FORMAT, TIME_FORMAT } from '../../consts';
 import { useAuth } from '../Auth/context/AuthContext.tsx';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
 import { updateProvidersAvailability } from '../../utils/providersService.ts';
-import { Slot } from '../../types';
+import { AvailableDay, Slot } from '../../types';
 import { useProvider } from '../Client/context/ProviderContext.tsx';
 import { useDay } from './context/DayContext.tsx';
 import { prepareTimeSlotPeriod } from '../../utils/timeService.tsx';
@@ -34,7 +34,9 @@ type TButtonState = 'create' | 'update';
 const DateTimeRangePicker: React.FC = (): JSX.Element => {
   const { selectedDate, selectedTimezone } = useDay();
   const { setAvailableSlots, currentDaySlots } = useProvider();
-  const [timeSlot, setTimeSlot] = useState<Slot | null>(currentDaySlots);
+  const [timeSlot, setTimeSlot] = useState<AvailableDay | null>(
+    currentDaySlots
+  );
   const [creteUpdateFlag, setCreteUpdateFlag] = useState<TButtonState>(
     ButtonState.create
   );
@@ -63,7 +65,7 @@ const DateTimeRangePicker: React.FC = (): JSX.Element => {
     try {
       setTimeSlot((prev) => {
         // debugger;
-        const newSlot = {
+        const newSlot: Slot = {
           start:
             type === 'start'
               ? newValue.format(TIME_FORMAT)
@@ -74,7 +76,7 @@ const DateTimeRangePicker: React.FC = (): JSX.Element => {
               : prev?.slot[0]?.end || null,
         };
 
-        let newTimeSlot;
+        let newTimeSlot: AvailableDay;
         if (prev) {
           newTimeSlot = {
             date: selectedDate.format(DATE_FORMAT),
@@ -131,9 +133,6 @@ const DateTimeRangePicker: React.FC = (): JSX.Element => {
             label="Start Time"
             value={preparedTimeSlotStart}
             onChange={(newValue) => handleTimeChange(newValue, 'start')}
-            renderInput={(params) => (
-              <TextField {...params} data-testid="start-time-picker" />
-            )}
           />
         </Grid>
         <Grid item xs={12} md={6}>
@@ -141,9 +140,6 @@ const DateTimeRangePicker: React.FC = (): JSX.Element => {
             label="End Time"
             value={preparedTimeSlotEnd}
             onChange={(newValue) => handleTimeChange(newValue, 'end')}
-            renderInput={(params) => (
-              <TextField {...params} data-testid="end-time-picker" />
-            )}
           />
         </Grid>
         <Grid item xs={12} sx={{ textAlign: 'center', mb: 2 }}>

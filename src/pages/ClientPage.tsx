@@ -146,7 +146,7 @@ const ClientPage: React.FC = () => {
         setCurrentProvider(selectedProvider);
       }
 
-      const newSubmittedSchedule: Reservation = {
+      const newSubmittedSchedule: Omit<Reservation, 'id'> = {
         clientId: user?.id || null,
         date: selectedDate.format(DATE_FORMAT),
         slot: slot,

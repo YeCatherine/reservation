@@ -1,7 +1,7 @@
 import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import dayjs, { Dayjs } from 'dayjs';
 import { DATE_FORMAT } from '../../consts';
-import { Reservation } from '../../types';
+import { AvailableDay } from '../../types';
 import { useProvider } from '../Client/context/ProviderContext';
 
 /**
@@ -9,11 +9,11 @@ import { useProvider } from '../Client/context/ProviderContext';
  *
  * Shows a badge with the number of slots available for a given day.
  *
- * @param {PickersDayProps<Dayjs> & { schedules?: Reservation[] }} props - Component props.
+ * @param {PickersDayProps<Dayjs> & { schedules?: AvailableDay[] }} props - Component props.
  * @returns {JSX.Element} The rendered component.
  */
 export function BuzyDay(
-  props: PickersDayProps<Dayjs> & { schedules?: Reservation[] }
+  props: PickersDayProps<Dayjs> & { schedules?: AvailableDay[] }
 ): JSX.Element {
   const { day, outsideCurrentMonth, schedules = [], ...other } = props;
   const { availableSlots } = useProvider();
@@ -24,7 +24,7 @@ export function BuzyDay(
   const isBefore = dayjs(currentDate).isBefore(today);
 
   if (availableSlots) {
-    const foundSlot: Reservation | undefined = availableSlots.find((slot) => {
+    const foundSlot: AvailableDay | undefined = availableSlots.find((slot) => {
       return slot.date && slot.date === currentDate;
     });
     if (foundSlot) {
@@ -48,7 +48,7 @@ export function BuzyDay(
 
   const currentSchedule = schedules.find(
     (schedule) => schedule.date === currentDate
-  ) as Reservation | undefined;
+  );
   const slotCount =
     currentSchedule && currentSchedule.slots ? currentSchedule.slots.length : 0;
 

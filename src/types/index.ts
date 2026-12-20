@@ -5,13 +5,16 @@ export type TReservationStatus =
   | 'reserved'
   | 'booked'
   | 'disabled'
-  | 'expired';
+  | 'expired'
+  /** A time the client has picked on screen but not reserved yet. */
+  | 'selected';
 
 export interface Slot {
   id?: string;
   start: Dayjs | string;
   end: Dayjs | string;
-  date: Dayjs | string; // Ensure date property is included
+  /** Set on bookable slots; a provider's hours inside a day have none. */
+  date?: Dayjs | string;
   status?: TReservationStatus;
   timezone?: string;
   /**
@@ -30,19 +33,40 @@ export interface Reservation {
   clientId: string;
   providerId: string | number;
   date: string;
-  // @todo merge to 1 param
-  slot?: Slot[];
+  /** The booked slot. */
+  slot?: Slot;
+  /** Older records list several slots instead. */
+  slots?: Slot[];
   timer?: number | null;
   status: TReservationStatus;
   expirationTime?: Dayjs | string;
 }
 
+/**
+ * One day of published hours, as the legacy provider and client pages use
+ * it: the day and the opening-hour ranges on it ("HH:mm" in `timezone`).
+ */
+export interface AvailableDay {
+  id?: string;
+  date: string;
+  slot: Slot[];
+  /** Bookable slots generated for the day, when present. */
+  slots?: Slot[];
+  /** Filled in for the selected day (see getProvidersAvailabilityForExactDay). */
+  start?: Dayjs | string;
+  end?: Dayjs | string;
+  timezone?: string;
+}
+
 export interface Provider {
-  // id: number | string;
   id: string;
   name: string;
-  schedules: Reservation[];
-  availability: Reservation[];
+  schedules: AvailableDay[];
+  /**
+   * As stored: one opening-hours window per entry. The legacy client page
+   * replaces it with merged days after fetching (getProviderAvailability).
+   */
+  availability: Array<Slot | AvailableDay>;
 }
 
 export interface User {

@@ -1,12 +1,14 @@
 import React, {
   createContext,
+  Dispatch,
   ReactNode,
+  SetStateAction,
   useContext,
   useCallback,
   useEffect,
   useState,
 } from 'react';
-import { Provider, Reservation, Slot } from '../../../types';
+import { AvailableDay, Provider } from '../../../types';
 import {
   fetchProviders,
   getProviderAvailability,
@@ -20,10 +22,12 @@ import { ALL_PROVIDERS } from '../../../consts';
 interface ProviderContextProps {
   currentProvider: string;
   setCurrentProvider: (provider: string) => void;
-  availableSlots: Reservation[];
-  setAvailableSlots: (slots: Reservation[]) => void;
-  currentDaySlots: Slot[];
-  setCurrentDaySlots: (slots: Slot[]) => void;
+  /** The provider's published days, sorted by date. */
+  availableSlots: AvailableDay[] | null;
+  setAvailableSlots: Dispatch<SetStateAction<AvailableDay[] | null>>;
+  /** The selected day's entry, if the provider has published one. */
+  currentDaySlots: AvailableDay | null;
+  setCurrentDaySlots: Dispatch<SetStateAction<AvailableDay | null>>;
   providers: Provider[];
 }
 
@@ -35,8 +39,12 @@ export const ProviderContextProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const [currentProvider, setCurrentProvider] = useState<string>(ALL_PROVIDERS);
-  const [availableSlots, setAvailableSlots] = useState<Slot[]>([]);
-  const [currentDaySlots, setCurrentDaySlots] = useState<Slot[]>([]);
+  const [availableSlots, setAvailableSlots] = useState<AvailableDay[] | null>(
+    []
+  );
+  const [currentDaySlots, setCurrentDaySlots] = useState<AvailableDay | null>(
+    null
+  );
   const [providers, setProviders] = useState<Provider[]>([]);
   const { user } = useAuth();
   const { selectedDate } = useDay();
@@ -52,7 +60,7 @@ export const ProviderContextProvider: React.FC<{ children: ReactNode }> = ({
 
   const fetchProviderAvailability = useCallback(async () => {
     try {
-      const providersAvailability: Slot[] =
+      const providersAvailability =
         await getProviderAvailability(currentProvider);
 
       setAvailableSlots(providersAvailability);

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Grid } from '@mui/material';
 import { api, reportApiError } from '../utils/api';
-import { Reservation, Slot } from '../types';
+import { AvailableDay, Slot } from '../types';
 import { DATE_FORMAT, Role } from '../consts';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { LocalizationProvider } from '@mui/x-date-pickers';
@@ -37,7 +37,7 @@ const ProviderPage: React.FC = () => {
 
   const { selectedDate } = useDay();
 
-  const [schedules, setSchedules] = useState<Reservation[]>([]);
+  const [schedules, setSchedules] = useState<AvailableDay[]>([]);
 
   useEffect(() => {
     (async () => {

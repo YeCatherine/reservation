@@ -45,7 +45,7 @@ export const createReservation = async (
  * @returns {Promise<Reservation>} A promise that resolves to the updated reservation.
  */
 export const updateReservation = async (
-  id: number,
+  id: string,
   updatedFields: Partial<Reservation>
 ): Promise<Reservation> => {
   const response = await api.patch(`/api/reservations/${id}`, updatedFields);
@@ -54,9 +54,9 @@ export const updateReservation = async (
 
 /**
  * Delete a reservation.
- * @param {number} id - The ID of the reservation to delete.
+ * @param {string} id - The ID of the reservation to delete.
  * @returns {Promise<void>} A promise that resolves when the reservation is deleted.
  */
-export const deleteReservation = async (id: number): Promise<void> => {
+export const deleteReservation = async (id: string): Promise<void> => {
   await api.delete(`/api/reservations/${id}`);
 };

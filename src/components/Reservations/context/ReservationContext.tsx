@@ -9,17 +9,17 @@ import {
   createReservation,
   deleteReservation,
   fetchReservations,
-  Reservation,
   updateReservation,
 } from '../../../utils/reservationService';
+import { Reservation } from '../../../types';
 import { useAuth } from '../../Auth/context/AuthContext.tsx';
 import { ReservationStatus } from '../../../consts';
 
 interface ReservationContextProps {
   timer: number | null;
   setTimer: (timer: number | null) => void;
-  reservation: Reservation;
-  setReservation: (reservation: Reservation) => void;
+  /** The reservation the client is holding now, if any. */
+  reservation: Reservation | null;
   reservations: Reservation[];
   // fetchUserReservations: () => void;
   createNewReservation: (
@@ -39,7 +39,7 @@ const ReservationContext = createContext<ReservationContextProps | undefined>(
 export const ReservationProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  const [reservation, setReservation] = useState<Reservation[] | null>(null);
+  const [reservation, setReservation] = useState<Reservation | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [timer, setTimer] = useState<number | null>(null);
   const { user } = useAuth();
@@ -64,7 +64,7 @@ export const ReservationProvider: React.FC<{ children: ReactNode }> = ({
   };
 
   const updateExistingReservation = async (
-    id: number,
+    id: string,
     updatedFields: Partial<Reservation>
   ): Promise<Reservation> => {
     const updatedReservation = await updateReservation(id, updatedFields);
@@ -72,7 +72,7 @@ export const ReservationProvider: React.FC<{ children: ReactNode }> = ({
     setReservations((prev) =>
       prev.map((res) => (res.id === id ? updatedReservation : res))
     );
-    if (reservation.id === id) {
+    if (reservation?.id === id) {
       // If reservation is confirmed, remove it from the context.
       if (
         updatedFields.status === ReservationStatus.BOOKED ||
@@ -88,7 +88,7 @@ export const ReservationProvider: React.FC<{ children: ReactNode }> = ({
     return updatedReservation;
   };
 
-  const removeReservation = async (id: number): Promise<void> => {
+  const removeReservation = async (id: string): Promise<void> => {
     await deleteReservation(id);
     if (reservation && reservation.id === id) setReservation(null);
     setReservations((prev) => {

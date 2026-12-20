@@ -6,11 +6,11 @@ import { Button, Divider, List, ListItem, ListItemText } from '@mui/material';
 import dayjs from 'dayjs';
 import { useProvider } from '../Client/context/ProviderContext';
 import { deleteProviderAvailability } from '../../utils/providersService';
-import { Reservation } from '../../types';
+import { AvailableDay } from '../../types';
 import { DATE_TIME_FORMAT_LONG, TIME_FORMAT_AM_PM } from '../../consts';
 import { prepareTimeSlotPeriod } from '../../utils/timeService';
 
-const prepareSlotPeriodText = (slot: Reservation): string => {
+const prepareSlotPeriodText = (slot: AvailableDay): string => {
   const { preparedTimeSlotStart, preparedTimeSlotEnd } =
     prepareTimeSlotPeriod(slot);
   if (!preparedTimeSlotStart || !preparedTimeSlotEnd)
@@ -21,7 +21,7 @@ const prepareSlotPeriodText = (slot: Reservation): string => {
   return `${startTime} - ${endTime} | ${slot.slot[0].timezone}`;
 };
 
-const formatPrimaryText = (slot: Reservation): string => {
+const formatPrimaryText = (slot: AvailableDay): string => {
   const date = typeof slot.date === 'string' ? dayjs(slot.date) : slot.date;
   return date.format(DATE_TIME_FORMAT_LONG);
 };
@@ -55,8 +55,8 @@ const SubmittedSchedules = React.memo(() => {
       try {
         await deleteProviderAvailability(currentProvider, date);
 
-        setAvailableSlots((prev: Reservation[]) =>
-          prev.filter((slot) => slot.date !== date)
+        setAvailableSlots((prev) =>
+          (prev ?? []).filter((slot) => slot.date !== date)
         );
       } catch (error) {
         console.error('Error occurred while deleting availability:', error);
@@ -78,7 +78,7 @@ const SubmittedSchedules = React.memo(() => {
       <CardContent sx={styles.cardContent}>
         <Divider />
         <List>
-          {availableSlots.map((slot: Reservation, index) => (
+          {availableSlots.map((slot: AvailableDay, index) => (
             <ListItem key={index} sx={styles.listItem}>
               <ListItemText
                 primary={formatPrimaryText(slot)}

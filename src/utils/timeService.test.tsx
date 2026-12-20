@@ -1,16 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { prepareTimeSlotPeriod } from './timeService';
 import dayjs from 'dayjs';
-import { Reservation } from '../types';
+import { AvailableDay } from '../types';
+
+type Day = Parameters<typeof prepareTimeSlotPeriod>[0];
 
 describe('prepareTimeSlotPeriod', () => {
   it('should return null start and end times if slot is not defined', () => {
-    const timeSlot: Reservation = {
-      id: '1',
-      clientId: '1',
-      providerId: '1',
+    const timeSlot: Day = {
       date: '2022-01-01',
-      status: 'available',
     };
 
     const result = prepareTimeSlotPeriod(timeSlot);
@@ -20,12 +18,8 @@ describe('prepareTimeSlotPeriod', () => {
   });
 
   it('should return prepared start and end times if slot is defined', () => {
-    const timeSlot: Reservation = {
-      id: '1',
-      clientId: '1',
-      providerId: '1',
+    const timeSlot: AvailableDay = {
       date: '2022-01-01',
-      status: 'available',
       slot: [
         {
           start: '08:00',
@@ -50,12 +44,8 @@ describe('prepareTimeSlotPeriod', () => {
   });
 
   it('converts the slot into the requested time zone', () => {
-    const timeSlot: Reservation = {
-      id: '1',
-      clientId: '1',
-      providerId: '1',
+    const timeSlot: AvailableDay = {
       date: '2022-01-01',
-      status: 'available',
       slot: [{ start: '08:00', end: '10:00' }],
     };
 

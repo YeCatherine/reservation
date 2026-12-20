@@ -33,7 +33,7 @@ describe('reservation writes validate the server answer', () => {
     const spy = vi
       .spyOn(api, 'patch')
       .mockResolvedValueOnce(json({ reservation: 'ok' }));
-    await expect(updateReservation(1, {})).rejects.toBeInstanceOf(ApiError);
+    await expect(updateReservation('1', {})).rejects.toBeInstanceOf(ApiError);
     spy.mockRestore();
   });
 });

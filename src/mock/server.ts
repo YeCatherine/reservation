@@ -224,7 +224,7 @@ export function makeServer({ environment = 'development' } = {}) {
 
     routes() {
       this.namespace = 'api';
-      const providerAvailability: Record<string, Reservation[]> = {};
+      const providerAvailability: Record<string, Provider['availability']> = {};
       this.get('/providers', (schema) => {
         return db(schema).providers.all().models;
       });

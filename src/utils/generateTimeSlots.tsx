@@ -1,4 +1,4 @@
-import { Provider, Reservation, Slot } from '../types';
+import { AvailableDay, Provider, Reservation, Slot } from '../types';
 import dayjs, { guessTZ } from './dayJs.ts';
 import { DATE_FORMAT, ReservationStatus, TOOLTIP_TEXTS } from '../consts';
 import { fetchReservations } from './reservationService.tsx';
@@ -43,7 +43,7 @@ export async function generateClientTimeSlotsForDay(
   const todaysBookedSlots = await fetchReservations(date);
 
   // Find availability for the given date
-  const availabilityMap = new Map<string, Reservation>();
+  const availabilityMap = new Map<string, Slot | AvailableDay>();
   providers.forEach((provider) => {
     const availability = provider.availability.find((av) => av.date === date);
     if (availability) {
@@ -57,8 +57,9 @@ export async function generateClientTimeSlotsForDay(
     return result; // No availableProviders available on the given date
   }
 
+  // Stored as one window per entry; older data nests it as a day.
   const commonAvailability = availabilityMap.get(providerIds[0]) as Slot &
-    Reservation;
+    Partial<Pick<AvailableDay, 'slot'>>;
   const window = commonAvailability?.slot?.[0] ?? commonAvailability;
   if (!window?.start || !window?.end) {
     return result; // No common availability found

@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Card, CardContent, CardHeader, Paper, TextField } from '@mui/material';
+import { Card, CardContent, CardHeader, Paper } from '@mui/material';
 import TimeZoneSelector from '../TimeZones/TimeZoneSelector';
 import { LocalizationProvider, StaticDatePicker } from '@mui/x-date-pickers';
+import type { PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import dayjs from 'dayjs';
+import dayjs, { Dayjs } from 'dayjs';
 import BuzyDay from '../Calendar/BuzyDay';
 import CalendarMobile from './CalendarMobile';
 import { useDay } from './context/DayContext';
+import { AvailableDay } from '../../types';
 
 /**
  * CommonCalendar component
@@ -18,10 +20,10 @@ import { useDay } from './context/DayContext';
  * @param {dayjs.Dayjs} [minDate] - Minimum selectable date
  */
 export function CommonCalendar({
-  schedules = null,
+  schedules,
   minDate = dayjs().add(1, 'day'),
 }: {
-  schedules?: Schedule[];
+  schedules?: AvailableDay[];
   minDate?: dayjs.Dayjs | undefined;
 }): JSX.Element {
   const { selectedDate, setSelectedDate } = useDay();
@@ -33,6 +35,12 @@ export function CommonCalendar({
   const handleToggleExpand = () => {
     setExpanded(!expanded);
   };
+
+  // Extra props reach BuzyDay through slotProps; the day component itself
+  // stays the same, so the picker never remounts its cells.
+  const dayProps: Partial<PickersDayProps<Dayjs>> & {
+    schedules?: AvailableDay[];
+  } = { schedules };
 
   return (
     <Card>
@@ -61,15 +69,8 @@ export function CommonCalendar({
                 value={selectedDate}
                 onChange={(newValue) => setSelectedDate(newValue)}
                 minDate={minDate}
-                slots={{
-                  textField: (params) => <TextField {...params} />,
-                  day: BuzyDay,
-                }}
-                slotProps={{
-                  day: {
-                    schedules,
-                  },
-                }}
+                slots={{ day: BuzyDay }}
+                slotProps={{ day: dayProps }}
               />
             )}
           </Paper>

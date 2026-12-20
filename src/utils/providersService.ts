@@ -1,20 +1,21 @@
 import { api, expectArray, expectCollection, reportApiError } from './api';
-import { Provider, Reservation } from '../types';
+import { AvailableDay, Provider, Slot } from '../types';
 import dayjs from 'dayjs';
 import { toast } from 'react-toastify';
 import { DATE_TIME_FORMAT } from '../consts';
-type TProvidersArray = Record<string, Reservation[]>;
+type TProvidersArray = Record<string, Slot[]>;
 
 /**
  * Merge provider dates
  */
-function mergeProviderData(providers: TProvidersArray) {
-  const mergedDates = {};
+function mergeProviderData(providers: TProvidersArray): AvailableDay[] {
+  const mergedDates: Record<string, Slot[]> = {};
 
   Object.values(providers)
     .flat()
     .forEach((slot) => {
-      const { date, timezone, start, end } = slot;
+      const date = String(slot.date);
+      const { timezone, start, end } = slot;
       if (!mergedDates[date]) {
         mergedDates[date] = [];
       }
@@ -26,7 +27,7 @@ function mergeProviderData(providers: TProvidersArray) {
 
 export const getProviderAvailability = async (
   providerId: string | null
-): Promise<Reservation[] | null> => {
+): Promise<AvailableDay[] | null> => {
   try {
     if (!providerId) return null;
 
@@ -40,7 +41,7 @@ export const getProviderAvailability = async (
     // Sort the data by date.
     const response2 = mergeProviderData(data).sort((a, b) =>
       dayjs(a.date).isAfter(dayjs(b.date)) ? 1 : -1
-    ) as Reservation[];
+    );
 
     return response2;
   } catch (error) {
@@ -56,8 +57,8 @@ export const getProviderAvailability = async (
  */
 export async function updateProvidersAvailability(
   providerId: string,
-  availability
-): Promise<Reservation[] | null> {
+  availability: Slot
+): Promise<AvailableDay[] | null> {
   try {
     const response = await api.post(
       `/api/providers/${providerId}/availability`,
@@ -72,7 +73,7 @@ export async function updateProvidersAvailability(
     toast('Availability submitted successfully');
     const response2 = mergeProviderData(data).sort((a, b) =>
       dayjs(a.date).isAfter(dayjs(b.date)) ? 1 : -1
-    ) as Reservation[];
+    );
 
     return response2;
   } catch (error) {
@@ -82,12 +83,12 @@ export async function updateProvidersAvailability(
 }
 
 export function getProvidersAvailabilityForExactDay(
-  availability: Reservation[],
+  availability: AvailableDay[] | null,
   date: string
-): Reservation | null {
+): AvailableDay | null {
   if (!availability || !Array.isArray(availability)) return null;
 
-  const result: Reservation | undefined = availability.find(
+  const result: AvailableDay | undefined = availability.find(
     (slot) => slot.date === date
   );
 
