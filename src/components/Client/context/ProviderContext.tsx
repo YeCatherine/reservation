@@ -58,34 +58,41 @@ export const ProviderContextProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, []);
 
-  const fetchProviderAvailability = useCallback(async () => {
-    try {
-      const providersAvailability =
-        await getProviderAvailability(currentProvider);
+  const fetchProviderAvailability = useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      try {
+        const providersAvailability =
+          await getProviderAvailability(currentProvider);
+        // A newer request (another day or provider) started while this one was
+        // in flight: its answer would put the previous day's hours back on
+        // screen, so drop it.
+        if (!isCurrent()) return;
 
-      setAvailableSlots(providersAvailability);
+        setAvailableSlots(providersAvailability);
 
-      const exactDay = getProvidersAvailabilityForExactDay(
-        providersAvailability,
-        selectedDate.format(DATE_FORMAT)
-      );
-      setCurrentDaySlots(exactDay);
+        const exactDay = getProvidersAvailabilityForExactDay(
+          providersAvailability,
+          selectedDate.format(DATE_FORMAT)
+        );
+        setCurrentDaySlots(exactDay);
 
-      setProviders((prevProviders) => {
-        return prevProviders.map((provider) => {
-          if (provider.id === currentProvider) {
-            return {
-              ...provider,
-              availability: providersAvailability,
-            };
-          }
-          return provider;
+        setProviders((prevProviders) => {
+          return prevProviders.map((provider) => {
+            if (provider.id === currentProvider) {
+              return {
+                ...provider,
+                availability: providersAvailability,
+              };
+            }
+            return provider;
+          });
         });
-      });
-    } catch (error) {
-      console.error('Failed to fetch provider availability:', error);
-    }
-  }, [currentProvider, selectedDate]);
+      } catch (error) {
+        console.error('Failed to fetch provider availability:', error);
+      }
+    },
+    [currentProvider, selectedDate]
+  );
 
   useEffect(() => {
     fetchProvidersData();
@@ -103,7 +110,11 @@ export const ProviderContextProvider: React.FC<{ children: ReactNode }> = ({
   }, [user, currentProvider]);
 
   useEffect(() => {
-    fetchProviderAvailability();
+    let current = true;
+    fetchProviderAvailability(() => current);
+    return () => {
+      current = false;
+    };
   }, [fetchProviderAvailability]);
 
   return (
