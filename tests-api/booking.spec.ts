@@ -192,14 +192,46 @@ test('signing out forgets the session', async ({ page }) => {
   await expect(page.getByText('Signed in as Client One')).toBeVisible();
   await page.reload();
   await expect(page.getByText('Signed in as Client One')).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('reservation.session.v1')!).token
+  );
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Continue as Client One' })
   ).toBeVisible();
+  // The session ended on the server: a copy of the token no longer works.
+  await expect
+    .poll(async () =>
+      (
+        await page.request.get(`${API_URL}/me`, {
+          headers: { Authorization: `Bearer ${saved}` },
+        })
+      ).status()
+    )
+    .toBe(401);
   // The session and the saved schedule are gone from this device.
   expect(
     await page.evaluate(() =>
       Object.keys(localStorage).filter((k) => k.startsWith('reservation.'))
     )
   ).toEqual([]);
+});
+
+test('signing out everywhere ends the other sessions of that person only', async ({
+  page,
+  request,
+}) => {
+  const otherDevice = await token(request, 'client1');
+  const someoneElse = await token(request, 'client2');
+  const me = (t: string) =>
+    request.get(`${API_URL}/me`, { headers: { Authorization: `Bearer ${t}` } });
+  expect((await me(otherDevice)).status()).toBe(200);
+  await page.goto('/book');
+  await page.getByRole('button', { name: 'Continue as Client One' }).click();
+  await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Continue as Client One' })
+  ).toBeVisible();
+  await expect.poll(async () => (await me(otherDevice)).status()).toBe(401);
+  expect((await me(someoneElse)).status()).toBe(200);
 });

@@ -140,7 +140,7 @@ test('signing out removes the saved schedule from the device', async ({
       Object.keys(localStorage).filter((k) => k.startsWith('reservation.'))
     );
   await expect.poll(async () => (await saved()).length).toBeGreaterThan(1);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect.poll(saved).toEqual([]);
   expect(
     await page.evaluate(async () =>

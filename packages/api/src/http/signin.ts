@@ -91,7 +91,14 @@ export async function signIn(
       );
     }
     await db.query('COMMIT');
-    const { passwordHash: _hash, ...user } = found;
+    // Only the public user fields: the hash (and any future column) stays here.
+    const user: User = {
+      id: found.id,
+      handle: found.handle,
+      displayName: found.displayName,
+      role: found.role,
+      timezone: found.timezone,
+    };
     return { outcome: 'signed-in', user };
   } catch (error) {
     await db.query('ROLLBACK').catch(() => undefined);

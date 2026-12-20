@@ -333,6 +333,30 @@ export const document = {
         },
       },
     },
+    '/auth/logout': {
+      post: {
+        operationId: 'logout',
+        description:
+          'Ends this session. The token stops working everywhere it was copied, not only on this device.',
+        security: bearer,
+        responses: {
+          204: { description: 'Signed out.' },
+          401: error('Missing, invalid, expired or already ended session.'),
+        },
+      },
+    },
+    '/auth/logout-all': {
+      post: {
+        operationId: 'logoutAll',
+        description:
+          "Ends every session of the signed-in user (for example after a lost phone). Other users' sessions are untouched.",
+        security: bearer,
+        responses: {
+          204: { description: 'Signed out everywhere.' },
+          401: error('Missing, invalid, expired or already ended session.'),
+        },
+      },
+    },
     '/me': {
       get: {
         operationId: 'me',

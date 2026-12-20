@@ -14,7 +14,7 @@ async function signIn(page: Page, who: 'A' | 'B') {
 }
 
 const signOut = (page: Page) =>
-  page.getByRole('button', { name: 'Sign out' }).click();
+  page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
 /** Clicks "Next week" until the week holding the day is shown. */
 async function showWeekOf(page: Page, offset: number) {

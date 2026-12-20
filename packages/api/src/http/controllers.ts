@@ -27,7 +27,13 @@ import {
   confirmHold,
   rescheduleReservation,
 } from '../reservations/lifecycle';
-import { AuthGuard, CurrentUser, issueToken, requireRole } from './auth';
+import {
+  AuthGuard,
+  createSession,
+  CurrentSession,
+  CurrentUser,
+  requireRole,
+} from './auth';
 import { register, signIn, type NewAccount } from './signin';
 import {
   type ApiConfig,
@@ -119,12 +125,7 @@ export class AuthController {
       [handle]
     );
     if (!rows[0]) throw new NotFoundException('No such demo user');
-    const { token, expiresAt } = issueToken(
-      this.config.secret,
-      rows[0].id,
-      this.clock.now()
-    );
-    return { token, expiresAt, user: rows[0] };
+    return this.session(rows[0]);
   }
 
   @Post('auth/register')
@@ -163,13 +164,36 @@ export class AuthController {
     return this.session(result.user);
   }
 
-  private session(user: User) {
-    const { token, expiresAt } = issueToken(
+  private async session(user: User) {
+    const { token, expiresAt } = await createSession(
+      this.pool,
       this.config.secret,
       user.id,
       this.clock.now()
     );
     return { token, expiresAt, user };
+  }
+
+  /** Ends this session: the token stops working on every copy of it. */
+  @Post('auth/logout')
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  async logout(@CurrentSession() sessionId: string) {
+    await this.pool.query(
+      'UPDATE sessions SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL',
+      [sessionId, this.clock.now()]
+    );
+  }
+
+  /** Ends every session of the signed-in user, on every device. */
+  @Post('auth/logout-all')
+  @HttpCode(204)
+  @UseGuards(AuthGuard)
+  async logoutAll(@CurrentUser() user: User) {
+    await this.pool.query(
+      'UPDATE sessions SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL',
+      [user.id, this.clock.now()]
+    );
   }
 
   @Get('me')

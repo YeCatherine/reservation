@@ -23,7 +23,7 @@ import {
   users,
 } from '../src/db/fixtures';
 import { migrateDown, migrateUp } from '../src/db/migrate';
-import { issueToken } from '../src/http/auth';
+import { createSession, issueToken } from '../src/http/auth';
 import { createApi } from '../src/http/app';
 import { document } from '../src/http/openapi';
 import { responseSchema, validator } from '../src/http/validation';
@@ -90,7 +90,14 @@ function client(token?: string): ReservationClient {
   if (token) api.signIn(token);
   return api;
 }
-const as = (userId: string) => client(issueToken(SECRET, userId, now).token);
+/**
+ * One session per fixture user, created after each fixture reset. They last
+ * 30 days because tests move the clock across days; real sessions last
+ * SESSION_HOURS (see "a session ends at its expiry").
+ */
+const sessionOf = new Map<string, string>();
+const as = (userId: string) =>
+  client(issueToken(SECRET, userId, now, sessionOf.get(userId)!).token);
 
 const slotAt = async (
   local: string,
@@ -130,6 +137,15 @@ afterEach(() => {
 beforeEach(async () => {
   now = new Date(`${FIXTURE_DATE}T16:00:00Z`);
   await resetFixtures(db);
+  sessionOf.clear();
+  for (const u of users) {
+    const { rows } = await db.query<{ id: string }>(
+      `INSERT INTO sessions (user_id, created_at, expires_at)
+       VALUES ($1, $2, $2::timestamptz + interval '30 days') RETURNING id`,
+      [u.id, now]
+    );
+    sessionOf.set(u.id, rows[0].id);
+  }
 });
 
 describe('signing in', () => {
@@ -151,11 +167,21 @@ describe('signing in', () => {
   it('refuses missing, forged, tampered and expired tokens', async () => {
     expect((await client().GET('/me')).response.status).toBe(401);
     expect((await client('nonsense').GET('/me')).response.status).toBe(401);
-    const forged = issueToken('another-secret'.padEnd(40, 'y'), C1, now).token;
+    const forged = issueToken(
+      'another-secret'.padEnd(40, 'y'),
+      C1,
+      now,
+      sessionOf.get(C1)!
+    ).token;
     expect((await client(forged).GET('/me')).response.status).toBe(401);
-    const [payload, signature] = issueToken(SECRET, C1, now).token.split('.');
+    const [payload, signature] = issueToken(
+      SECRET,
+      C1,
+      now,
+      sessionOf.get(C1)!
+    ).token.split('.');
     const otherUser = Buffer.from(
-      JSON.stringify({ sub: P1, exp: 9_999_999_999 })
+      JSON.stringify({ sub: P1, sid: sessionOf.get(C1), exp: 9_999_999_999 })
     ).toString('base64url');
     expect(
       (await client(`${otherUser}.${signature}`).GET('/me')).response.status
@@ -164,7 +190,8 @@ describe('signing in', () => {
     const old = issueToken(
       SECRET,
       C1,
-      new Date(now.getTime() - 13 * 3_600_000)
+      new Date(now.getTime() - 13 * 3_600_000),
+      sessionOf.get(C1)!
     ).token;
     expect((await client(old).GET('/me')).response.status).toBe(401);
   });
@@ -179,6 +206,75 @@ describe('signing in', () => {
     });
     expect(bad.response.status).toBe(400);
     expect(JSON.stringify(bad.error)).toContain('admin');
+  });
+});
+
+describe('sessions', () => {
+  const login = async (handle: string) => {
+    const { data } = await client().POST('/auth/login', {
+      body: { handle, password: FIXTURE_PASSWORD },
+    });
+    return data!.token;
+  };
+
+  it('signing out ends the token on every copy of it, not only this device', async () => {
+    const token = await login('client1');
+    const phone = client(token);
+    const copied = client(token);
+    expect((await copied.GET('/me')).response.status).toBe(200);
+    expect(await phone.logout()).toBe(true);
+    expect((await phone.GET('/me')).response.status).toBe(401);
+    expect((await copied.GET('/me')).response.status).toBe(401);
+    // Signing out twice: the session is already ended.
+    expect((await client(token).POST('/auth/logout', {})).response.status).toBe(
+      401
+    );
+  });
+
+  it("signing out everywhere ends that user's sessions and no one else's", async () => {
+    const laptop = client(await login('client1'));
+    const phone = client(await login('client1'));
+    const someoneElse = client(await login('client2'));
+    expect(await phone.logout({ everywhere: true })).toBe(true);
+    expect((await laptop.GET('/me')).response.status).toBe(401);
+    expect((await someoneElse.GET('/me')).response.status).toBe(200);
+    // A new sign-in works again.
+    expect((await client(await login('client1')).GET('/me')).data?.id).toBe(C1);
+  });
+
+  it('refuses tokens without a session, for an unknown session, or for another user', async () => {
+    const legacy = Buffer.from(
+      JSON.stringify({ sub: C1, exp: 9_999_999_999 })
+    ).toString('base64url');
+    const { createHmac } = await import('node:crypto');
+    const sig = createHmac('sha256', SECRET).update(legacy).digest('base64url');
+    expect((await client(`${legacy}.${sig}`).GET('/me')).response.status).toBe(
+      401
+    );
+    const unknown = issueToken(
+      SECRET,
+      C1,
+      now,
+      '00000000-0000-4000-8000-000000000000'
+    ).token;
+    expect((await client(unknown).GET('/me')).response.status).toBe(401);
+    // A valid signature over C2's id with C1's session must not pass.
+    const crossed = issueToken(SECRET, C2, now, sessionOf.get(C1)!).token;
+    expect((await client(crossed).GET('/me')).response.status).toBe(401);
+  });
+
+  it('a session ends at its expiry even if never signed out', async () => {
+    const { token } = await createSession(pool, SECRET, C1, now);
+    expect((await client(token).GET('/me')).response.status).toBe(200);
+    now = new Date(now.getTime() + 12 * 3_600_000 + 1000);
+    expect((await client(token).GET('/me')).response.status).toBe(401);
+  });
+
+  it('refuses to sign out without a session', async () => {
+    expect((await client().POST('/auth/logout', {})).response.status).toBe(401);
+    expect((await client().POST('/auth/logout-all', {})).response.status).toBe(
+      401
+    );
   });
 });
 
@@ -860,7 +956,7 @@ describe('the contract', () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${issueToken(SECRET, C1, now).token}`,
+        Authorization: `Bearer ${issueToken(SECRET, C1, now, sessionOf.get(C1)!).token}`,
       },
       body: '{not json',
     });

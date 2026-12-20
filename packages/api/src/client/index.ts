@@ -41,8 +41,32 @@ export function createReservationClient(
     signIn(sessionToken: string) {
       token = sessionToken;
     },
+    /** Forgets the token on this device only (see logout). */
     signOut() {
       token = undefined;
+    },
+    /**
+     * Ends the session on the server (or every session, with everywhere),
+     * then forgets the token here. Offline or already ended, it still
+     * signs out locally; the result says whether the server confirmed.
+     */
+    async logout({ everywhere = false } = {}): Promise<boolean> {
+      let confirmed = false;
+      // Taken now: the caller usually clears its own state right after.
+      const current = token;
+      token = undefined;
+      if (current) {
+        try {
+          const { response } = await client.POST(
+            everywhere ? '/auth/logout-all' : '/auth/logout',
+            { headers: { Authorization: `Bearer ${current}` } }
+          );
+          confirmed = response.status === 204;
+        } catch {
+          confirmed = false;
+        }
+      }
+      return confirmed;
     },
   });
 }

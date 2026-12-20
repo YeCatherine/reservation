@@ -194,7 +194,7 @@ test('the schedule and booking screens pass axe in the dark theme', async ({
       )
     ).toEqual([]);
   }
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.goto('/book');
   // The theme choice does not survive a reload: choose dark again.
   await page.getByRole('button', { name: 'Dark theme' }).click();

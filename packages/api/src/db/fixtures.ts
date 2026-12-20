@@ -116,6 +116,7 @@ const reservations = [
 
 /** Data tables in dependency order (schema_migrations is never touched). */
 export const DATA_TABLES = [
+  'sessions',
   'sign_in_throttle',
   'credentials',
   'team_members',

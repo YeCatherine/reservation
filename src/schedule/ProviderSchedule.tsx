@@ -119,10 +119,16 @@ export default function ProviderSchedule() {
   const [form, setForm] = useState({ date: '', from: '09:00', to: '12:00' });
   const isProvider = session?.user.role === 'provider';
 
-  const signOut = () => {
+  /**
+   * 'session' (the button): ends this session on the server too, so a copy
+   * of the token stops working. 'everywhere': every session of this user.
+   * 'local': the server already refused the token (401); only forget it.
+   */
+  const signOut = (end: 'session' | 'everywhere' | 'local' = 'session') => {
+    if (end === 'local') api.signOut();
+    else void api.logout({ everywhere: end === 'everywhere' });
     clearSession();
     void clearPrivateData();
-    api.signOut();
     setSession(null);
     setWindows([]);
     setBookings([]);
@@ -142,7 +148,7 @@ export default function ProviderSchedule() {
       api.GET('/reservations', onCalendar),
     ]);
     if (w.response.status === 401 || r.response.status === 401) {
-      signOut();
+      signOut('local');
       return;
     }
     if (w.response.status === 404 || r.response.status === 404) {
@@ -243,7 +249,7 @@ export default function ProviderSchedule() {
           This page is for providers. You are signed in as{' '}
           {session.user.displayName}.
         </Typography>
-        <Button variant="outlined" sx={{ mt: 2 }} onClick={signOut}>
+        <Button variant="outlined" sx={{ mt: 2 }} onClick={() => signOut()}>
           Sign out
         </Button>
       </>
@@ -586,8 +592,11 @@ export default function ProviderSchedule() {
         sx={{ mt: 1, flexWrap: 'wrap' }}
       >
         <Typography>Signed in as {session.user.displayName}</Typography>
-        <Button variant="text" onClick={signOut}>
+        <Button variant="text" onClick={() => signOut()}>
           Sign out
+        </Button>
+        <Button variant="text" onClick={() => signOut('everywhere')}>
+          Sign out everywhere
         </Button>
       </Stack>
 

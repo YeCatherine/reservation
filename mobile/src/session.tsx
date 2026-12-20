@@ -95,7 +95,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    api.signOut();
+    // Ends the session on the server too; offline it still signs out here.
+    void api.logout();
     await SecureStore.deleteItemAsync(KEY);
     // The saved agenda belongs to this account only.
     if (session)

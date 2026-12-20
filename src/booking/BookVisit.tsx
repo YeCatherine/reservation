@@ -113,10 +113,16 @@ export default function BookVisit() {
     else api.signOut();
   }, [session]);
 
-  const signOut = () => {
+  /**
+   * 'session' (the button): ends this session on the server too, so a copy
+   * of the token stops working. 'everywhere': every session of this user.
+   * 'local': the server already refused the token (401); only forget it.
+   */
+  const signOut = (end: 'session' | 'everywhere' | 'local' = 'session') => {
+    if (end === 'local') api.signOut();
+    else void api.logout({ everywhere: end === 'everywhere' });
     clearSession();
     void clearPrivateData();
-    api.signOut();
     setSession(null);
     setBookings([]);
     setNotice(null);
@@ -155,7 +161,7 @@ export default function BookVisit() {
     const data = await withCopy('bookings', async () => {
       const { data: list, response } = await api.GET('/reservations');
       if (response.status === 401) {
-        signOut();
+        signOut('local');
         return undefined;
       }
       return list;
@@ -450,8 +456,15 @@ export default function BookVisit() {
         sx={{ mt: 1, flexWrap: 'wrap' }}
       >
         <Typography>Signed in as {session.user.displayName}</Typography>
-        <Button variant="text" onClick={signOut}>
+        <Button variant="text" onClick={() => signOut()}>
           Sign out
+        </Button>
+        <Button
+          variant="text"
+          disabled={!online}
+          onClick={() => signOut('everywhere')}
+        >
+          Sign out everywhere
         </Button>
       </Stack>
       {!online && (

@@ -180,6 +180,14 @@ time zone, password of 12–128 characters) and signs it in;
 `POST /auth/login` signs in with handle and password. Both answer a
 12-hour bearer session signed with `API_SECRET`.
 
+- **Sessions are rows, not only signatures:** every sign-in adds a row to
+  `sessions`, and the token carries its id. The guard checks the signature,
+  then in one query that the session belongs to that user, is not revoked
+  and has not expired. `POST /auth/logout` ends this session (every copy of
+  the token stops working); `POST /auth/logout-all` ends every session of
+  that user, for example after a lost phone. Web and native "Sign out" call
+  the server first and still sign out locally when offline.
+
 - **Storage:** scrypt (N=2^15, r=8, p=1, 16-byte salt) from `node:crypto`,
   in a `credentials` table apart from `users`, so no ordinary user query
   carries a hash. Hashes with older cost settings are replaced after the

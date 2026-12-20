@@ -301,8 +301,9 @@ export default function Assistant() {
         variant="text"
         sx={{ alignSelf: 'flex-start' }}
         onClick={() => {
+          // Ends the session on the server too (see BookVisit signOut).
+          void api.logout();
           clearSession();
-          api.signOut();
           setSession(null);
         }}
       >
