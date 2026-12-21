@@ -11,6 +11,8 @@ step() { printf '\n=== %s ===\n' "$*"; }
 
 step "install (lockfile only)"
 npm ci --no-audit --no-fund
+# The native app keeps its own lockfile outside the workspaces.
+npm --prefix mobile ci --no-audit --no-fund
 
 step "lint and format"
 npm run lint
@@ -20,10 +22,12 @@ step "types"
 node scripts/typecheck-ratchet.mjs
 npm -w @forma/ui run typecheck
 npm -w @reservation/api run typecheck
+npm -w @reservation/core run typecheck
 
 step "unit tests"
 npm run test:unit
 npm -w @forma/ui test
+npm -w @reservation/core test
 # The host/remote contract of the booking micro-frontend, and the mobile app's
 # own units: the root Vitest only covers src/.
 npm -w @reservation/booking-remote test

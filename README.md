@@ -230,13 +230,13 @@ A conversation on the same API as `/book`: "book Provider A tomorrow at 10am", "
 - **No language model:** a small decision model plus a date and time parser, so there is no per-message cost and answers are deterministic. Why: [ADR 0006](docs/adr/0006-assistant-decides-without-llm.md).
 - **Accessible:** the conversation is a polite live region; a proposal takes focus so keyboard and screen-reader users reach Confirm next; free times are buttons. The browser test checks WCAG 2.2 AA with axe.
 
-| Check                                                    | Result                                                              |
-| -------------------------------------------------------- | ------------------------------------------------------------------- |
-| Eval set (`src/assistant/evals/cases.json`, 62 requests) | intent, date, time, provider, bulk: 100%                            |
-| Planner unit tests                                       | 9/9                                                                 |
-| Browser tests on the API (`tests-api/assistant.spec.ts`) | 2/2, three fresh runs; a build that acts without Confirm fails them |
+| Check                                                                  | Result                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Eval set (`packages/core/src/assistant/evals/cases.json`, 62 requests) | intent, date, time, provider, bulk: 100%                            |
+| Planner unit tests                                                     | 9/9                                                                 |
+| Browser tests on the API (`tests-api/assistant.spec.ts`)               | 2/2, three fresh runs; a build that acts without Confirm fails them |
 
-The native app has the same assistant (`mobile/app/assistant.tsx`, "Ask the assistant" on the booking screen): the understanding and planning modules are shared through Metro, the screen is native (Forma inputs and buttons, `accessibilityLiveRegion`, spoken replies, focus moved to the proposal). Its tests run the 62 eval requests under the app's Hermes-safe time-zone setup; iOS and Android bundles build. Not yet driven on a simulator.
+The native app has the same assistant (`mobile/app/assistant.tsx`, "Ask the assistant" on the booking screen): the understanding and planning modules come from `@reservation/core/assistant`, the screen is native (Forma inputs and buttons, `accessibilityLiveRegion`, spoken replies, focus moved to the proposal). Its tests run the 62 eval requests under the app's Hermes-safe time-zone setup; iOS and Android bundles build. Not yet driven on a simulator.
 
 Known limitations: English only; the cases are written by the same author as the rules; no streaming or LLM fallback yet; moving keeps the provider.
 
@@ -246,7 +246,7 @@ Known limitations: English only; the cases are written by the same author as the
 zone: opening hours as shaded blocks and visits (booked or held) on top.
 
 - **Placement:** an hour is 64 px; items sit at their exact minute
-  (`src/schedule/placement.ts`), cross-midnight items are split per day,
+  (`packages/core/src/schedule/placement.ts`), cross-midnight items are split per day,
   daylight-saving days keep wall-clock times, overlapping items sit side by
   side.
 - **Agenda:** below the `md` breakpoint (and with the Week/Agenda toggle) the
@@ -321,9 +321,10 @@ It needs Node from `.nvmrc` and either `DATABASE_URL` pointing at a database who
 ## Native app (mobile/, Expo)
 
 iOS and Android app for clients (book, see and cancel visits) and providers
-(this week's hours and visits) on the same Reservation API. It reuses the
-web app's booking and week-placement logic (`src/booking`, `src/schedule`),
-the API's typed client (`packages/api/src/client`) and Forma's native
+(this week's hours and visits) on the same Reservation API. It shares the
+booking, week-placement and assistant rules with the web app through
+`@reservation/core` (`packages/core`, a `file:` dependency of the app),
+uses the API's typed client (`packages/api/src/client`) and Forma's native
 components (`mobile/vendor/forma-ui-0.2.0.tgz`). The app is kept out of the
 npm workspaces so its React 19 / React Native never meets the web app's
 React 18; `metro.config.js` resolves the shared files' imports from

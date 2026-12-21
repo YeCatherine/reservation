@@ -19,14 +19,15 @@ import {
   type Session,
 } from '../booking/session';
 import SignIn from '../booking/SignIn';
-import { understand, type Provider } from './understand';
 import {
   nextStep,
+  understand,
   type Action,
   type FreeSlot,
   type Port,
+  type Provider,
   type Step,
-} from './plan';
+} from '@reservation/core/assistant';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);

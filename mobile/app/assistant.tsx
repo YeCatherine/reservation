@@ -11,12 +11,13 @@ import {
 import { dayjs } from '../src/time';
 import {
   nextStep,
+  understand,
   type Action,
   type FreeSlot,
   type Port,
+  type Provider,
   type Step,
-} from '../../src/assistant/plan';
-import { understand, type Provider } from '../../src/assistant/understand';
+} from '@reservation/core/assistant';
 import { api } from '../src/api';
 import { useSession } from '../src/useSession';
 

@@ -14,7 +14,7 @@ Clients should be able to say "book Provider A tomorrow at 10am" or "cancel my F
 
 ## Decision
 
-Option 3 for this release. `src/assistant/understand.ts` scores the intent and reads the details; `src/assistant/plan.ts` turns that into one step: an answer, a question for what is missing, nearby free times, or a proposal. Every write (book, move, cancel) is a proposal the client confirms on screen; only Confirm calls the API.
+Option 3 for this release. `packages/core/src/assistant/understand.ts` scores the intent and reads the details; `packages/core/src/assistant/plan.ts` turns that into one step: an answer, a question for what is missing, nearby free times, or a proposal. Every write (book, move, cancel) is a proposal the client confirms on screen; only Confirm calls the API.
 
 The guard refuses before any planning:
 
@@ -24,7 +24,7 @@ The guard refuses before any planning:
 
 ## Consequences
 
-- No per-message cost, no network call to understand, deterministic answers: every behaviour is covered by `src/assistant/evals/cases.json` (62 requests) and unit tests.
+- No per-message cost, no network call to understand, deterministic answers: every behaviour is covered by `packages/core/src/assistant/evals/cases.json` (62 requests) and unit tests.
 - Measured on that set: intent, time, provider, part of day and bulk detection 100%, date 100% (run: `npx vitest run src/assistant`). The set is written by the same author as the rules, so these numbers show regressions, not real-world accuracy.
 - Paraphrases outside the cues fall back to a clarifying question rather than a wrong action.
 - An LLM can later replace `understand()` behind the same `Understood` type; the guard, the planner and the confirmation step stay, and the eval set becomes its regression bar.

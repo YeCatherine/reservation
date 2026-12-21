@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mondayOf, placeWeek } from '../../src/schedule/placement';
+import { mondayOf, placeWeek } from '@reservation/core/schedule';
 import { day, dayjs, time, zoneName, zoneOffset } from './time';
 
 const instants = [

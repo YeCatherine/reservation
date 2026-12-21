@@ -1,0 +1,20 @@
+{
+  "name": "@reservation/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Booking, schedule and assistant rules shared by the web app and the native app: pure TypeScript, no UI, no network.",
+  "type": "module",
+  "exports": {
+    "./booking": "./src/booking/alternatives.ts",
+    "./schedule": "./src/schedule/placement.ts",
+    "./assistant": "./src/assistant/index.ts",
+    "./assistant/evals/cases.json": "./src/assistant/evals/cases.json"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "dayjs": "^1.11.11"
+  }
+}

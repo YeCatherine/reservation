@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // The app's Hermes-safe timezone plugin first, as at runtime.
 import './time';
-import data from '../../src/assistant/evals/cases.json';
-import { nextStep, type Port } from '../../src/assistant/plan';
-import { understand } from '../../src/assistant/understand';
+import data from '@reservation/core/assistant/evals/cases.json';
+import { nextStep, understand, type Port } from '@reservation/core/assistant';
 
 const NOW = new Date('2026-06-10T16:00:00Z');
 const ZONE = 'America/Los_Angeles';

@@ -23,7 +23,7 @@ import {
   saveSession,
   type Session,
 } from './session';
-import { suggestAlternatives, upcoming } from './alternatives';
+import { suggestAlternatives, upcoming } from '@reservation/core/booking';
 import SignIn from './SignIn';
 import { clearPrivateData, recall, remember } from './offline';
 

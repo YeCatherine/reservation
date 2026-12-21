@@ -9,7 +9,7 @@ import {
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { suggestAlternatives } from '../../src/booking/alternatives';
+import { suggestAlternatives } from '@reservation/core/booking';
 import { api, type Slot, type User } from '../src/api';
 import { useSession } from '../src/useSession';
 import { day, dayjs, time, zoneName } from '../src/time';

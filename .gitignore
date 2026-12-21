@@ -34,3 +34,6 @@ tests-storybook/__screenshots__
 test-results-matrix/
 # Lighthouse CI runs (npm run perf)
 .lighthouseci/
+
+# Nx cache and workspace data
+.nx/

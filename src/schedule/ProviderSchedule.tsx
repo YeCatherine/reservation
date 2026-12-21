@@ -44,7 +44,7 @@ import {
   placeWeek,
   weekDates,
   type Segment,
-} from './placement';
+} from '@reservation/core/schedule';
 import { brand } from '../components/ui/components/getLPTheme';
 
 dayjs.extend(utc);

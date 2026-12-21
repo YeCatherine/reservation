@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 
-// Like metro.config.js: shared files outside this folder (src/schedule,
-// src/booking) get this app's dayjs, so tests run the code the bundle runs.
+// Like metro.config.js: shared files outside this folder (@reservation/core
+// in packages/core) get this app's dayjs, so tests run the code the bundle runs.
 export default defineConfig({
   resolve: {
     alias: [
