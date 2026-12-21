@@ -1,0 +1,14 @@
+{
+  "name": "@reservation/booking-contract",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The versioned mount contract between the web app (host) and the booking micro-frontend (remote).",
+  "type": "module",
+  "exports": {
+    ".": "./src/contract.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

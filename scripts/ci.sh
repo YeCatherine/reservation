@@ -23,6 +23,8 @@ node scripts/typecheck-ratchet.mjs
 npm -w @forma/ui run typecheck
 npm -w @reservation/api run typecheck
 npm -w @reservation/core run typecheck
+npm -w @reservation/booking-contract run typecheck
+npm -w @reservation/booking-remote run typecheck
 
 step "unit tests"
 npm run test:unit
@@ -30,7 +32,7 @@ npm -w @forma/ui test
 npm -w @reservation/core test
 # The host/remote contract of the booking micro-frontend, and the mobile app's
 # own units: the root Vitest only covers src/.
-npm -w @reservation/booking-remote test
+npm -w @reservation/booking-contract test
 npm --prefix mobile test
 
 step "API: contract, integration and migration tests"

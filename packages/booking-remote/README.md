@@ -5,7 +5,7 @@ own as a Module Federation remote. The app's `/book` page loads it at runtime
 when it is built with `VITE_BOOKING_REMOTE_URL`, and falls back to its built-in
 copy of the same screen otherwise.
 
-## Contract (`src/contract.ts`, version 1.0.0)
+## Contract (`packages/booking-contract`, version 1.0.0)
 
 The remote exposes `./entry`, whose default export is:
 
@@ -39,7 +39,7 @@ localStorage) and "Use the remote again".
 ```sh
 npm -w @reservation/booking-remote run build        # dist/remoteEntry.js
 npm -w @reservation/booking-remote run preview      # http://127.0.0.1:5110
-npm -w @reservation/booking-remote run test         # contract unit tests
+npm -w @reservation/booking-contract test           # contract unit tests
 npx playwright test -c playwright.remote.config.ts  # host + remote + API end to end
 ```
 

@@ -1,6 +1,6 @@
 /**
  * The remote's one exposed module ("./entry"): the booking screen behind
- * the mount contract in ./contract. It renders into its own React root
+ * the mount contract in @reservation/booking-contract. It renders into its own React root
  * with the host's theme mode and API URL, so nothing else crosses the
  * boundary.
  */
@@ -15,7 +15,7 @@ import {
   CONTRACT_VERSION,
   type BookingProps,
   type BookingRemote,
-} from './contract';
+} from '@reservation/booking-contract';
 
 /** A render error inside the remote is reported to the host, not swallowed. */
 class Boundary extends Component<

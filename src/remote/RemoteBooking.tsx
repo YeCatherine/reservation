@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Stack, Typography, useTheme } from '@mui/material';
-import type { BookingHandle } from '@reservation/booking-remote/contract';
+import type { BookingHandle } from '@reservation/booking-contract';
 import BookVisit from '../booking/BookVisit';
 import { RESERVATION_API_URL } from '../booking/session';
 import {

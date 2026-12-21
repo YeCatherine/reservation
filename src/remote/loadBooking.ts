@@ -13,7 +13,7 @@ import {
   CONTRACT_VERSION,
   incompatibility,
   type BookingRemote,
-} from '@reservation/booking-remote/contract';
+} from '@reservation/booking-contract';
 
 import { REMOTE_TIMEOUT_MS } from './config';
 
