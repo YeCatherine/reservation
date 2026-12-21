@@ -21,6 +21,7 @@ providers and clients.
 - **ESLint**
 - **Lint Staged**
 - **Playwright**
+- **Nx** (task runner and project graph, local cache only)
 
 ## Development Setup
 
@@ -35,13 +36,15 @@ providers and clients.
 
 | Task                         | Command                      | Notes                                                                                                                                                                                              |
 | ---------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install                      | `npm ci`                     | Clean install from the lockfile                                                                                                                                                                    |
+| Install                      | `npm ci`                     | Clean install from the lockfile; the native app: `npm --prefix mobile ci`                                                                                                                          |
 | Dev server (with Mirage API) | `npm run dev`                | Vite on <http://localhost:5173>; `-- --port <n>` to change                                                                                                                                         |
-| Type check + build           | `npm run build`              | `tsc` then `vite build` into `dist/`                                                                                                                                                               |
+| Build                        | `npm run build`              | Nx: web app (`tsc` then `vite build` into `dist/`), Forma, booking remote; `npm run build:web` for the web app alone                                                                               |
 | Preview production build     | `npm run preview`            | Serves `dist/`                                                                                                                                                                                     |
-| Lint                         | `npm run lint`               | ESLint, zero warnings allowed                                                                                                                                                                      |
+| Lint                         | `npm run lint`               | Nx: ESLint in every project, zero warnings allowed                                                                                                                                                 |
 | Format                       | `npm run format`             | Prettier (write); staged `*.ts(x)` are formatted on commit                                                                                                                                         |
-| End-to-end tests             | `npm test`                   | Playwright; starts Vite on port 5101 (`E2E_PORT` to change)                                                                                                                                        |
+| Tests                        | `npm test`                   | Nx: every project's unit tests (the API's need PostgreSQL), then the project-graph rules                                                                                                           |
+| Type check                   | `npm run typecheck`          | Nx: `tsc` in every project, the web app through `scripts/typecheck-ratchet.mjs`                                                                                                                    |
+| End-to-end tests             | `npm run test:e2e`           | Playwright; starts Vite on port 5101 (`E2E_PORT` to change)                                                                                                                                        |
 | Unit tests (app)             | `npm run test:unit`          | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles`                                                                                                                                        |
 | Storybook                    | `npm run storybook`          | <http://localhost:6006>                                                                                                                                                                            |
 | Static Storybook             | `npm run build-storybook`    | Output in `storybook-static/`                                                                                                                                                                      |
@@ -49,7 +52,7 @@ providers and clients.
 | Lighthouse budgets           | `npm run perf`               | Mock-API production build, 3 runs of /login, /client, /provider: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 310 KB, total ≤ 380 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
 | Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                                                                                                                                                            |
 
-**Build:** `npm run build` passes: `tsc` reports 0 errors (79 inherited from `main` were fixed) and
+**Build:** `npm run build:web` passes: `tsc` reports 0 errors (79 inherited from `main` were fixed) and
 `scripts/typecheck-ratchet.mjs` fails if any new one appears. Lint is clean.
 
 The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
@@ -151,19 +154,19 @@ flowchart LR
   end
   subgraph Shared["Shared code"]
     FORMA["packages/forma<br/>tokens, web + native components"]
-    DOM["src/booking, src/schedule<br/>domain rules"]
-    AS["src/assistant<br/>decision model, parser, planner, evals"]
+    CORE["packages/core<br/>booking and schedule rules,<br/>assistant model, parser, planner, evals"]
+    BC["packages/booking-contract<br/>host/remote mount contract"]
     CL["packages/api/src/client<br/>OpenAPI-typed client"]
   end
   API["packages/api (Node)<br/>REST + OpenAPI 3.1<br/>holds, idempotency, team roles"]
   PG[("PostgreSQL 16<br/>exclusion constraints,<br/>unique live claim per slot")]
   WEB --> FORMA
   MOB --> FORMA
-  WEB --> DOM
-  MOB --> DOM
-  WEB --> AS
-  MOB --> AS
-  WEB -. optional .-> REM
+  WEB --> CORE
+  MOB --> CORE
+  WEB --> BC
+  REM --> BC
+  WEB -. optional, at run time .-> REM
   WEB --> CL
   MOB --> CL
   REM --> CL
@@ -306,15 +309,64 @@ reopened offline). Installation in Safari and Firefox is not tested.
 
 `npm run test:matrix` runs the main journeys (client holds, assigns and confirms a slot; provider schedule; login and its error) in Chromium, WebKit and Firefox at 360, 390, 768 and 1440 px, in the light and dark themes. Each step fails on sideways scrolling or a control cut off at the edge. `MATRIX_SHOTS=<folder>` saves a screenshot of every step. Install the browsers once with `npx playwright install chromium webkit firefox`.
 
+## Monorepo (Nx)
+
+Nx 24 runs every project in the repository: the web app at the root and the
+npm workspaces (`packages/*`) are discovered from their `package.json` files,
+the Expo app (kept out of the workspaces, with its own lockfile) from
+`mobile/project.json`. Each keeps its own tools (Vite, Vitest, Jest, tsc,
+ESLint, Expo); Nx adds the dependency graph, caching of build, lint, typecheck
+and test, and `nx affected`. It runs locally only (`neverConnectToCloud`).
+
+```mermaid
+flowchart LR
+  web["reservation-web<br/>type:app · web"]
+  remote["@reservation/booking-remote<br/>type:app · web"]
+  mobile["reservation-mobile<br/>type:app · mobile"]
+  api["@reservation/api<br/>type:service · server"]
+  core["@reservation/core<br/>type:lib · any"]
+  contract["@reservation/booking-contract<br/>type:lib · web"]
+  forma["@forma/ui<br/>type:lib · any"]
+  web --> core
+  web --> contract
+  web --> forma
+  web --> api
+  remote --> contract
+  remote --> web
+  mobile --> core
+  mobile --> api
+```
+
+The arrows are build dependencies (`web --> api` and `mobile --> api` are the
+API's typed client). At run time the web app may load the booking remote over
+HTTP, and both clients call the API. `scripts/workspace.test.mjs` reads the
+graph and enforces the rules behind it: libraries depend only on libraries,
+services never on apps, and apps are peers. The one exception is the booking
+remote, which is a second build of the web app's booking screen; the host and
+the remote otherwise meet only in `@reservation/booking-contract`, and the
+native app reaches shared code only through `@reservation/core`, never the
+web app's source.
+
+```bash
+npm run build              # nx run-many -t build (web app, Forma, booking remote)
+npm test                   # nx run-many -t test, then the graph rules
+npm run typecheck          # tsc in every project
+npm run lint               # ESLint in every project
+npm run affected           # lint, typecheck and test only what changed since main
+npm run graph              # the Nx project graph in the browser
+npm run check:workspace    # the graph rules on their own
+npx nx run reservation-mobile:export:check   # iOS and Android bundles (not cached)
+```
+
 ## Continuous integration
 
 `bash scripts/ci.sh` runs every check from a fresh install, the same way locally and in `.github/workflows/ci.yml`:
 
-1. `npm ci`, ESLint (no warnings allowed), Prettier.
-2. Types: Forma, the API and the web app must have none. The 79 type errors the web app inherited from `main` are fixed; `scripts/typecheck-ratchet.mjs` (baseline 0 in `scripts/typecheck-baseline.json`) keeps it that way.
-3. Unit tests (app and Forma web and native), then the API's contract, integration and migration tests.
+1. `npm ci` (and `npm --prefix mobile ci`), then `npm run lint` (ESLint in every project, no warnings allowed) and Prettier.
+2. `npm run typecheck`: every project must have no type errors. The 79 the web app inherited from `main` are fixed; `scripts/typecheck-ratchet.mjs` (baseline 0 in `scripts/typecheck-baseline.json`) keeps it that way.
+3. `npm test`: unit tests of the app, core, the booking contract, Forma (web and native) and the native app, the API's contract, integration and migration tests, then the project-graph rules (`scripts/workspace.test.mjs`).
 4. Migrations and the fixture reset through the CLI: reset, status, roll back all, migrate, seed.
-5. `vite build` and the Forma build, then the Playwright suites (mock API, and the production build without a backend).
+5. `npm run build` (web app, Forma, booking remote), then the Playwright suites (mock API, and the production build without a backend).
 
 It needs Node from `.nvmrc` and either `DATABASE_URL` pointing at a database whose name contains `test` (CI uses a PostgreSQL 16 service) or the PostgreSQL 16 binaries on `PATH`, which it uses for throwaway clusters on 127.0.0.1:5107 and :5108.
 
