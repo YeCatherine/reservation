@@ -13,7 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "api:dev": "vite-node src/main.ts",
-    "api:types": "vite-node scripts/generate-client.ts"
+    "api:types": "vite-node scripts/generate-client.ts",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "devDependencies": {
     "@types/pg": "^8.11.10",
@@ -33,5 +34,12 @@
   },
   "exports": {
     "./client": "./src/client/index.ts"
+  },
+  "nx": {
+    "tags": [
+      "type:service",
+      "platform:server",
+      "lang:ts"
+    ]
   }
 }

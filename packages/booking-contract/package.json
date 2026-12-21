@@ -9,6 +9,14 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
+  },
+  "nx": {
+    "tags": [
+      "type:lib",
+      "platform:web",
+      "lang:ts"
+    ]
   }
 }

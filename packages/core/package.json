@@ -12,9 +12,17 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "peerDependencies": {
     "dayjs": "^1.11.11"
+  },
+  "nx": {
+    "tags": [
+      "type:lib",
+      "platform:any",
+      "lang:ts"
+    ]
   }
 }

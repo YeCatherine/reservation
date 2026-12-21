@@ -15,28 +15,19 @@ npm ci --no-audit --no-fund
 npm --prefix mobile ci --no-audit --no-fund
 
 step "lint and format"
+# Nx runs ESLint in every project (web app, packages/*, mobile/).
 npm run lint
 npx prettier --check .
 
 step "types"
-node scripts/typecheck-ratchet.mjs
-npm -w @forma/ui run typecheck
-npm -w @reservation/api run typecheck
-npm -w @reservation/core run typecheck
-npm -w @reservation/booking-contract run typecheck
-npm -w @reservation/booking-remote run typecheck
+# tsc in every project; the web app through scripts/typecheck-ratchet.mjs.
+npm run typecheck
 
-step "unit tests"
-npm run test:unit
-npm -w @forma/ui test
-npm -w @reservation/core test
-# The host/remote contract of the booking micro-frontend, and the mobile app's
-# own units: the root Vitest only covers src/.
-npm -w @reservation/booking-contract test
-npm --prefix mobile test
-
-step "API: contract, integration and migration tests"
-npm -w @reservation/api test
+step "unit, contract, integration and migration tests; project graph rules"
+# Every project's own runner through Nx: Vitest (web app, core, booking
+# contract, API against PostgreSQL), Forma's Vitest and Jest, the native
+# app's Vitest. Then scripts/workspace.test.mjs on the Nx project graph.
+npm test
 
 step "migrations and fixture reset through the CLI"
 cleanup=""
@@ -61,12 +52,12 @@ api db:seed -- --yes-reset="$db"
 api db:status
 
 step "builds"
-npx vite build
-npm -w @forma/ui run build
+# Web app (tsc, vite build), Forma, and the booking remote.
+npm run build
 
 step "browser tests (mock API, and production build without a backend)"
 npx playwright install ${CI:+--with-deps} chromium
-npm test
+npm run test:e2e
 npm run test:nobackend
 
 step "browser tests on the Reservation API (/book)"

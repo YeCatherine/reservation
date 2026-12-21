@@ -8,9 +8,28 @@
     "dev": "vite --port 5110 --strictPort",
     "build": "vite build",
     "preview": "vite preview --strictPort",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "devDependencies": {
     "@module-federation/vite": "^1.26.1"
+  },
+  "nx": {
+    "tags": [
+      "type:app",
+      "platform:web",
+      "lang:ts"
+    ],
+    "targets": {
+      "build": {
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "dependsOn": []
+      }
+    },
+    "implicitDependencies": [
+      "reservation-web"
+    ]
   }
 }

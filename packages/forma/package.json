@@ -50,7 +50,8 @@
     "pack:release": "node scripts/pack-release.mjs",
     "test:web": "vitest run",
     "test:native": "jest -c jest.native.config.cjs",
-    "build:native": "vite build -c vite.native.config.ts"
+    "build:native": "vite build -c vite.native.config.ts",
+    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },
   "devDependencies": {
     "@react-native/babel-preset": "^0.76.9",
@@ -86,6 +87,20 @@
     },
     "react-native": {
       "optional": true
+    }
+  },
+  "nx": {
+    "tags": [
+      "type:lib",
+      "platform:any",
+      "lang:ts"
+    ],
+    "targets": {
+      "build": {
+        "outputs": [
+          "{projectRoot}/dist"
+        ]
+      }
     }
   }
 }

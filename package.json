@@ -10,13 +10,19 @@
     "dev": "vite --host",
     "dev:named": "portless reservation vite",
     "proxy:start": "portless proxy start -p 1355 --no-tls --skip-trust",
-    "build": "tsc && vite build",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+    "build": "nx run-many -t build",
+    "build:web": "tsc && vite build",
+    "lint": "nx run-many -t lint",
     "preview": "vite preview",
     "prepare": "husky",
     "format": "prettier --write .",
-    "test": "playwright test",
+    "test": "nx run-many -t test && npm run check:workspace",
+    "test:e2e": "playwright test",
     "test:unit": "vitest run",
+    "typecheck": "nx run-many -t typecheck",
+    "affected": "nx affected -t lint typecheck test",
+    "graph": "nx graph",
+    "check:workspace": "node --test scripts/workspace.test.mjs",
     "test:nobackend": "playwright test -c playwright.nobackend.config.ts",
     "test:ui": "playwright test --ui",
     "test:gen": "npx playwright codegen",
@@ -90,5 +96,60 @@
   },
   "lint-staged": {
     "*.{ts,tsx}": "prettier --write"
+  },
+  "nx": {
+    "name": "reservation-web",
+    "tags": [
+      "type:app",
+      "platform:web",
+      "lang:ts"
+    ],
+    "includedScripts": [],
+    "targets": {
+      "build": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "tsc && vite build",
+          "cwd": "{projectRoot}"
+        },
+        "outputs": [
+          "{projectRoot}/dist"
+        ]
+      },
+      "typecheck": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "node scripts/typecheck-ratchet.mjs",
+          "cwd": "{projectRoot}"
+        },
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/scripts/typecheck-baseline.json"
+        ]
+      },
+      "lint": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0 --ignore-pattern packages/ --ignore-pattern mobile/",
+          "cwd": "{projectRoot}"
+        }
+      },
+      "test": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "vitest run",
+          "cwd": "{projectRoot}"
+        }
+      },
+      "e2e": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "playwright test",
+          "cwd": "{projectRoot}"
+        },
+        "cache": false
+      }
+    }
   }
 }
