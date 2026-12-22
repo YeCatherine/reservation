@@ -123,7 +123,7 @@ export async function buildReport(
     missed: 0,
     falseRefusals: 0,
     falseRefusalTexts: [],
-    byReason: { 'out-of-scope': 0, bulk: 0, unsure: 0 },
+    byReason: { 'out-of-scope': 0, bulk: 0, unsure: 0, veto: 0 },
   };
   const failures: Report['failures'] = [];
   let passed = 0;

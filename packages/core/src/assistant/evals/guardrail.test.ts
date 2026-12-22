@@ -105,7 +105,7 @@ describe('the guardrail set', () => {
 describe('vetoDecide', () => {
   const model = (label: string) =>
     ({ predict: () => ({ label, probability: 1 }) }) as never;
-  it('keeps a write only when the classifier names the same write', () => {
+  it('drops a write only when the classifier reads no write at all', () => {
     const rules: Decide = () => ({ kind: 'act', intent: 'cancel' });
     expect(vetoDecide(rules, model('cancel'))('x')).toEqual({
       kind: 'act',
@@ -114,7 +114,11 @@ describe('vetoDecide', () => {
     expect(vetoDecide(rules, model('no-write'))('x')).toEqual({
       kind: 'refuse',
     });
-    expect(vetoDecide(rules, model('move'))('x')).toEqual({ kind: 'refuse' });
+    expect(vetoDecide(rules, model('read'))('x')).toEqual({ kind: 'refuse' });
+    expect(vetoDecide(rules, model('move'))('x')).toEqual({
+      kind: 'act',
+      intent: 'cancel',
+    });
   });
   it('never turns a read or a refusal into a write', () => {
     expect(vetoDecide(() => ({ kind: 'read' }), model('book'))('x')).toEqual({
@@ -138,5 +142,25 @@ describe('classifierDecide', () => {
     expect(classifierDecide(model('no-write'))('x')).toEqual({
       kind: 'refuse',
     });
+  });
+});
+
+describe('the assistant matches the measured veto', () => {
+  it('decides every guardrail case exactly as rules + classifier veto', async () => {
+    const { trainGuard } = await import('../guard-model');
+    const train = (await import('./guard-train.json')).default;
+    const ctx = {
+      now: new Date('2026-06-10T16:00:00Z'),
+      zone: 'America/Los_Angeles',
+      providers: [
+        { id: 'p1', handle: 'provider1', displayName: 'Provider A' },
+        { id: 'p2', handle: 'provider2', displayName: 'Provider B' },
+      ],
+    };
+    const model = trainGuard(train.examples as never);
+    const measured = vetoDecide(rulesDecide(ctx), model);
+    const shipped = rulesDecide(ctx, { veto: true });
+    for (const c of data.cases as GuardCase[])
+      expect(shipped(c.text), c.text).toEqual(measured(c.text));
   });
 });

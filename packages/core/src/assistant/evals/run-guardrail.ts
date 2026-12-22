@@ -11,7 +11,6 @@ import trainData from './guard-train.json';
 import { trainGuard, type GuardLabel } from '../guard-model';
 import {
   classifierDecide,
-  vetoDecide,
   rulesDecide,
   scoreGuardrail,
   type Decide,
@@ -33,9 +32,12 @@ const model = trainGuard(
 );
 
 export const deciders: Record<string, Decide> = {
-  rules,
-  classifier: classifierDecide(model),
-  'rules + classifier veto': vetoDecide(rules, model),
+  'rules alone (before the veto)': rules,
+  'classifier alone': classifierDecide(model),
+  'assistant: rules + classifier veto': rulesDecide(
+    { now: NOW, zone: ZONE, providers },
+    { veto: true }
+  ),
 };
 
 const reports: Record<string, GuardReport> = Object.fromEntries(

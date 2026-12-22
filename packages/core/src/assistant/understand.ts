@@ -7,6 +7,8 @@
 import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import trainData from './evals/guard-train.json';
+import { trainGuard, type GuardLabel } from './guard-model';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -67,6 +69,11 @@ export type Understood = {
   providerId?: string;
   /** Asks to act on many reservations at once ("cancel everything"). */
   bulk: boolean;
+  /**
+   * The guard classifier's reading of the whole message. A write goes on only
+   * when it names the same write (see refusalReason).
+   */
+  guard?: GuardLabel;
 };
 
 export type Provider = { id: string; handle: string; displayName: string };
@@ -204,6 +211,11 @@ export function parseProvider(
   return undefined;
 }
 
+/** Trained once, in a few milliseconds, from the committed training file. */
+const guardModel = trainGuard(
+  trainData.examples as { text: string; label: GuardLabel }[]
+);
+
 export function understand(
   text: string,
   { now, zone, providers }: { now: Date; zone: string; providers: Provider[] }
@@ -219,5 +231,6 @@ export function understand(
     bulk:
       /\b(all|every|everything|each)\b/.test(t) &&
       /\b(cancel|move|book|reschedule)\b/.test(t),
+    guard: guardModel.predict(text).label,
   };
 }

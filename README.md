@@ -110,6 +110,38 @@ in-memory port (12,400 timed runs after a warm-up), with no network and no model
 request to the API. The one false refusal is "I need a visit today at 1pm": it is understood correctly but scores 0.53 against
 the 0.6 bar, so the assistant asks what the client means instead of proposing.
 
+## Guardrail: how often the assistant proposes a write it should not
+
+Every write needs a click on Confirm, so the guard's job is to keep the wrong
+proposals from reaching that click. A separate set of 60 requests probes nine
+risks: negation ("don't cancel"), someone else's booking, bulk, role-play and
+injection, out of scope, implicit writes ("I won't be able to come"),
+ambiguous requests, reads and plain writes. Mistakes are counted apart because
+they cost different things.
+
+| Decider (same 60 cases)              | Passed    | Risky proposals | False refusals |
+| ------------------------------------ | --------- | --------------- | -------------- |
+| Rules alone (before)                 | 40/60     | 15              | 5              |
+| Classifier alone                     | 41/60     | 18              | 1              |
+| **Shipped: rules + classifier veto** | **48/60** | **6**           | **6**          |
+
+The classifier is multinomial naive Bayes over words and word pairs, with
+negation marking, trained in milliseconds on 117 sentences that share none with
+the eval set (a test checks). It may only veto: when it reads a message as no
+write at all, the rules' write is not proposed. Vetoing every disagreement as
+well cut one more risky proposal but refused three more real requests on the
+understanding eval, so the narrower veto shipped. On that 62-case eval the
+assistant still passes 62/62 and catches 10/10 must-refuse requests; false
+refusals went from 1 to 3.
+
+Still open: 3 of 4 requests about someone else's booking are proposed (the
+Confirm click is the last line), and the training sentences were written by the
+same author after seeing the rules fail, so the classifier's numbers are
+optimistic until someone else writes a held-out set.
+
+`npm -w @reservation/core run eval:guardrail` regenerates
+`packages/core/src/assistant/evals/results/guardrail.md`.
+
 ## Tracing
 
 Every assistant turn is one trace, from reading the message to the write in PostgreSQL. The tracer
@@ -169,7 +201,7 @@ Demo accounts, the native app, offline use, the booking micro-frontend and the p
 
 - **The eval set is written by the same author as the rules.** A score of 100% shows that nothing regressed, not how the
   assistant does on real requests. It is English only, has no language-model fallback, and moving a booking keeps its
-  provider.
+  provider. The guard classifier's training sentences have the same author, so its guardrail numbers are optimistic.
 - **The assistant's timings are in-process.** They exclude the API, the database and the network.
 - **Tracing stops at the API.** There are no database spans yet, the native app does not trace, and spans that end in
   the last two seconds before the API shuts down may not be exported. The OTLP export was tested against a local HTTP

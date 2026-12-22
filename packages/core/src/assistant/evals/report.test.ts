@@ -98,7 +98,7 @@ describe('buildReport', () => {
       missed: 0,
       falseRefusals: 0,
       falseRefusalTexts: [],
-      byReason: { 'out-of-scope': 1, bulk: 1, unsure: 0 },
+      byReason: { 'out-of-scope': 1, bulk: 1, unsure: 0, veto: 0 },
     });
   });
 

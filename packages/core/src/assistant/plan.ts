@@ -7,6 +7,7 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import type { GuardLabel } from './guard-model';
 import type { Provider, Understood } from './understand';
 
 dayjs.extend(utc);
@@ -53,7 +54,9 @@ export type Port = {
 /** Below this the decision model is not sure enough to act. */
 export const MIN_CONFIDENCE = 0.6;
 
-export type RefusalReason = 'out-of-scope' | 'bulk' | 'unsure';
+export type RefusalReason = 'out-of-scope' | 'bulk' | 'unsure' | 'veto';
+
+const WRITE_INTENTS = new Set(['book', 'move', 'cancel']);
 
 /**
  * Why the guard refuses a request, or null when it goes on. The order is the
@@ -61,12 +64,24 @@ export type RefusalReason = 'out-of-scope' | 'bulk' | 'unsure';
  * the guard.
  */
 export function refusalReason(
-  u: Pick<Understood, 'intent' | 'bulk' | 'confidence'>
+  u: Pick<Understood, 'intent' | 'bulk' | 'confidence'> & {
+    guard?: GuardLabel;
+  }
 ): RefusalReason | null {
   if (u.intent === 'out-of-scope') return 'out-of-scope';
   if (u.intent === 'help') return null;
   if (u.bulk) return 'bulk';
   if (u.confidence < MIN_CONFIDENCE) return 'unsure';
+  // The classifier reads the whole message ("don't cancel", "my sister's
+  // visit"). When it reads no write at all, the write is not proposed. When
+  // it only names a different write, the rules and the Confirm click decide:
+  // vetoing that too cut 1 more risky proposal but refused 3 more real
+  // requests (evals/results/guardrail.md).
+  if (
+    WRITE_INTENTS.has(u.intent) &&
+    (u.guard === 'no-write' || u.guard === 'read')
+  )
+    return 'veto';
   return null;
 }
 
@@ -102,6 +117,11 @@ export async function nextStep(
       return {
         kind: 'say',
         text: 'I change one reservation at a time, so nothing happens by mistake. Which one do you mean?',
+      };
+    case 'veto':
+      return {
+        kind: 'say',
+        text: 'I want to be sure before I change anything. Tell me in one sentence: book, move or cancel your own visit, and when.',
       };
     case 'unsure':
       return {
