@@ -1,165 +1,40 @@
-# Scheduling App
+# Reservation: a booking platform where the database decides who gets the slot
 
-## Overview
+A case study in building a small scheduling product the way a team would have to maintain it: a React web app, an Expo
+native app, a REST API on PostgreSQL, and a booking assistant that understands requests without a language model and never
+changes a booking without a click on Confirm. It runs locally; nothing is deployed or published.
 
-This scheduling app is built using modern technologies to provide an efficient and user-friendly experience for both
-providers and clients.
+## The problem
 
-## Tech Stack
+Providers publish opening hours and clients book 15-minute slots. Four things go wrong in a naive version, and the project
+is organised around not letting them:
 
-- **React**
-- **TypeScript**
-- **Material-UI (MUI)**
-- **Dayjs with timezones**
-- **Vite**
-- **Storybook**
-
-## Helping Tools
-
-- **Prettier**
-- **Husky**
-- **ESLint**
-- **Lint Staged**
-- **Playwright**
-- **Nx** (task runner and project graph, local cache only)
-
-## Development Setup
-
-### Runtime
-
-- **Node.js 24.14.1** (pinned in `.nvmrc`) with its bundled npm. With nvm: `nvm install && nvm use`.
-- `package-lock.json` is the source of truth; install with `npm ci` (no `--legacy-peer-deps` needed).
-- `npm ci` runs `prepare` → `husky`, which points Git hooks at `.husky/`. Set `HUSKY=0` to skip hook installation
-  (for example in CI or throwaway checkouts).
-
-### Commands
-
-| Task                         | Command                      | Notes                                                                                                                                                                                              |
-| ---------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install                      | `npm ci`                     | Clean install from the lockfile; the native app: `npm --prefix mobile ci`                                                                                                                          |
-| Dev server (with Mirage API) | `npm run dev`                | Vite on <http://localhost:5173>; `-- --port <n>` to change                                                                                                                                         |
-| Build                        | `npm run build`              | Nx: web app (`tsc` then `vite build` into `dist/`), Forma, booking remote; `npm run build:web` for the web app alone                                                                               |
-| Preview production build     | `npm run preview`            | Serves `dist/`                                                                                                                                                                                     |
-| Lint                         | `npm run lint`               | Nx: ESLint in every project, zero warnings allowed                                                                                                                                                 |
-| Format                       | `npm run format`             | Prettier (write); staged `*.ts(x)` are formatted on commit                                                                                                                                         |
-| Tests                        | `npm test`                   | Nx: every project's unit tests (the API's need PostgreSQL), then the project-graph rules                                                                                                           |
-| Type check                   | `npm run typecheck`          | Nx: `tsc` in every project, the web app through `scripts/typecheck-ratchet.mjs`                                                                                                                    |
-| End-to-end tests             | `npm run test:e2e`           | Playwright; starts Vite on port 5101 (`E2E_PORT` to change)                                                                                                                                        |
-| Unit tests (app)             | `npm run test:unit`          | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles`                                                                                                                                        |
-| Storybook                    | `npm run storybook`          | <http://localhost:6006>                                                                                                                                                                            |
-| Static Storybook             | `npm run build-storybook`    | Output in `storybook-static/`                                                                                                                                                                      |
-| Forma tokens build           | `npm -w @forma/ui run build` | Writes `packages/forma/dist/` (CSS, JSON, React Native)                                                                                                                                            |
-| Lighthouse budgets           | `npm run perf`               | Mock-API production build, 3 runs of /login, /client, /provider: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 310 KB, total ≤ 380 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
-| Forma tests                  | `npm -w @forma/ui test`      | Vitest: output parity, contrast, scales                                                                                                                                                            |
-
-**Build:** `npm run build:web` passes: `tsc` reports 0 errors (79 inherited from `main` were fixed) and
-`scripts/typecheck-ratchet.mjs` fails if any new one appears. Lint is clean.
-
-The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
-`VITE_USE_MOCK_API=true`, which the committed `.env` sets because there is no real backend yet; Mirage is then loaded
-as a separate chunk. Building with `VITE_USE_MOCK_API=false` drops it entirely, but the app then needs a real API at
-`/api` (it currently shows its error page without one).
-
-End-to-end tests live in `tests/`. They log in through the UI, freeze the browser clock to a fixed date in
-`America/Los_Angeles` (see `tests/fixtures.ts`) and write failure screenshots and traces to `test-results/`. Run
-`npx playwright install chromium` once per machine. Set `E2E_BASE_URL` to test an already running server.
-
-## Local demo
-
-Everything runs on this machine; nothing is deployed.
-
-1. `nvm use && npm ci`
-2. Web app on the mock API: `npm run dev`, open <http://localhost:5173/login> and sign in with the accounts below.
-3. Real API and database (needs PostgreSQL 16 binaries on `PATH`): `bash scripts/smoke.sh` creates a throwaway
-   database, loads the fixtures, starts the API, books, retries, confirms and cancels a slot through it, then serves the
-   production web build and stops everything. To keep the API running instead, see
-   [packages/api/README.md](packages/api/README.md#rest-api).
-
-Decisions behind the design are in [docs/adr](docs/adr/README.md); how to undo a release is in
-[docs/rollback.md](docs/rollback.md).
-
-Named local URL instead of a port ([portless](https://github.com/vercel-labs/portless)):
-`npm run proxy:start` once (plain HTTP on :1355, no sudo, nothing added to the system trust store), then
-`npm run dev:named` serves the mock-API app at <http://reservation.localhost:1355>.
-
-## How to Run the App
-
-### User Credentials
-
-To test the app, use the following demo user credentials:
-
-- **Provider User**
-  - Username: `provider1`
-  - Password: `provider1`
-- **Client User**
-  - Username: `client1`
-  - Password: `client1`
-
-### Access Instructions
-
-1. **Provider Page Access**
-
-   - Navigate to `/provider` page.
-   - Log in with the provider credentials (`provider1`).
-   - Click on any date and select a time.
-   - The form will suggest a default time.
-   - Available dates will be displayed on the calendar.
-
-2. **Client Page Access**
-   - Navigate to `/client` page.
-   - Log in with either provider (`provider1`) or client (`client1`) credentials.
-   - Click on any date and select a time.
-   - The slot will be blocked for 30 minutes and will not be available for other users.
-   - You can cancel a booking by clicking on the slot.
-   - You can book only one slot per iteration.
-   - You can delete booked slots by clicking on the slot.
-
-**Note:** To test that the provider page has restricted access, try logging in with `client1` credentials; you will be
-redirected to the `/login` page.
-
-## Technical Details
-
-- **Context Providers:** Utilized for authentication, providers, reservations, and dates.
-- **Libraries and Solutions:** Reused popular libraries for error handling, base layout (theme), routing, and debugging
-  components.
-- **Testing:** Added Playwright tests for main components.
-- **Design:** Used corporate colors for the light theme.
-- **API Emulation:** Used Mirage to emulate API interactions.
-
-## Future Plans
-
-If given more time, the following features and improvements would be added:
-
-1. **Full Multi-timezone Support**
-2. **GraphQL Integration**
-3. **TypeScript Strict Mode**
-4. **Storybook Integration**
-5. **More Tests with Visual Snapshots**
-6. **CI/CD Pipeline**
-7. **Display Booked Slots in Provider Calendar**
-8. **Recurring Booking Functionality**
-9. **Internationalization (i18n) Support for Languages and Date Formats**
-10. **Typedoc for Documentation**
-11. **Multi-browser and Device Support**
-12. **PWA Features:** Offline mode, push notifications, and mobile-friendly features.
+1. **Two clients press "book" on the same slot at the same moment**, or a flaky connection makes one client retry. A
+   "check, then insert" in application code lets both win.
+2. **Time zones.** The first version stored "08:30 - 08:45" strings labelled UTC and showed Pacific time, so bookings moved
+   when the viewer changed zone.
+3. **One product on two platforms.** Booking rules, the assistant and the design tokens must behave the same on the web and
+   on iOS and Android, without the two code bases drifting apart.
+4. **An assistant that acts on real appointments.** A misunderstanding costs a real visit, so it must refuse what it should
+   not do and ask before it writes.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   subgraph Clients
-    WEB["Web app / PWA (Vite, React, MUI)<br/>/book, /assistant, /schedule"]
-    REM["booking-remote<br/>module federation, rollback to built-in"]
+    WEB["Web app (Vite, React, MUI)<br/>/book, /assistant, /schedule"]
+    REM["booking-remote<br/>module federation, falls back to built-in"]
     MOB["Expo app (mobile/)<br/>book, agenda, assistant"]
   end
   subgraph Shared["Shared code"]
-    FORMA["packages/forma<br/>tokens, web + native components"]
+    FORMA["@forma/ui 0.2.0<br/>packed tarball, tokens and components"]
     CORE["packages/core<br/>booking and schedule rules,<br/>assistant model, parser, planner, evals"]
     BC["packages/booking-contract<br/>host/remote mount contract"]
     CL["packages/api/src/client<br/>OpenAPI-typed client"]
   end
-  API["packages/api (Node)<br/>REST + OpenAPI 3.1<br/>holds, idempotency, team roles"]
-  PG[("PostgreSQL 16<br/>exclusion constraints,<br/>unique live claim per slot")]
+  API["packages/api (Node, NestJS)<br/>REST + OpenAPI 3.1<br/>holds, idempotency, team roles, sessions"]
+  PG[("PostgreSQL 16<br/>exclusion constraints,<br/>one live claim per slot")]
   WEB --> FORMA
   MOB --> FORMA
   WEB --> CORE
@@ -174,284 +49,90 @@ flowchart LR
   API -->|transactions, row locks| PG
 ```
 
-Every write that changes a booking goes through one API; PostgreSQL decides races ([ADR 0002](docs/adr/0002-postgres-settles-claims.md)). The assistant proposes and the client confirms ([ADR 0006](docs/adr/0006-assistant-decides-without-llm.md)).
+Every write that changes a booking goes through the API, and PostgreSQL settles races. The assistant proposes and the
+client confirms. The decisions are written down in [docs/adr](docs/adr/README.md).
 
-## Accounts and sign-in (Reservation API)
+## Why this shape, and not something simpler
 
-`POST /auth/register` creates an account (handle, display name, role,
-time zone, password of 12–128 characters) and signs it in;
-`POST /auth/login` signs in with handle and password. Both answer a
-12-hour bearer session signed with `API_SECRET`.
+| Choice                                                                                               | The simpler thing                           | Why it was not enough                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL constraints decide claims ([ADR 0002](docs/adr/0002-postgres-settles-claims.md))          | Check availability in the API, then insert  | Two requests pass the check together. A partial unique index allows one held or confirmed reservation per slot, and a unique idempotency key per client turns a retry into the first answer. Any number of API processes can run. |
+| Instants in the database, local time in the UI ([ADR 0004](docs/adr/0004-time-as-instants.md))       | Store the wall-clock strings the user typed | A string has no zone, so a booking moves when the viewer does. Instants plus the IANA zone keep a slot at its real time, including across daylight-saving changes.                                                                |
+| One OpenAPI contract and a generated client ([ADR 0003](docs/adr/0003-rest-openapi-typed-client.md)) | Hand-written fetch calls and a mock         | The screens used hand-written shapes. Requests and responses are checked against the contract in tests, and a test fails when the committed client types are stale.                                                               |
+| `packages/core`: pure TypeScript with no UI and no network                                           | Copy the rules into the native app          | The web app and the native app run the same booking, schedule and assistant code. `scripts/workspace.test.mjs` fails if the native app imports web source instead.                                                                |
+| Assistant without a language model ([ADR 0006](docs/adr/0006-assistant-decides-without-llm.md))      | A hosted model with tool calls              | A model that acts costs a real appointment when it is wrong, charges per message and adds a network hop to every turn. A small decision model and a parser are deterministic and measured by an eval set.                         |
+| Human confirmation on every write                                                                    | Let a confident assistant act               | Only Confirm calls the API. A refusal guard runs before planning: out-of-scope requests, requests for several reservations at once, and anything under the 0.6 confidence bar.                                                    |
+| Forma as a packed, checksum-pinned tarball                                                           | A copy of the design system in this repo    | The in-repo copy drifted from the standalone design system. Both apps now install the same `@forma/ui` 0.2.0 tarball, and a workspace test fails if their lockfiles disagree on its checksum.                                     |
+| Nx project graph with enforced rules                                                                 | Plain npm workspaces                        | Libraries may depend only on libraries, services never on apps, and the host and the booking remote meet only in the contract package. The graph is read by a test, so a new import that breaks a rule fails.                     |
+| The native app outside the npm workspaces                                                            | One workspace for everything                | Its React 19 and React Native must never meet the web app's React 18, so it keeps its own lockfile.                                                                                                                               |
 
-- **Sessions are rows, not only signatures:** every sign-in adds a row to
-  `sessions`, and the token carries its id. The guard checks the signature,
-  then in one query that the session belongs to that user, is not revoked
-  and has not expired. `POST /auth/logout` ends this session (every copy of
-  the token stops working); `POST /auth/logout-all` ends every session of
-  that user, for example after a lost phone. Web and native "Sign out" call
-  the server first and still sign out locally when offline.
+The most expendable piece is the booking screen as a separately built micro-frontend (`packages/booking-remote`). It
+costs a second build, a versioned contract and a fallback path; without `VITE_BOOKING_REMOTE_URL` the app ships none of it,
+and a slow, failing or incompatible remote is replaced by the built-in screen.
 
-- **Storage:** scrypt (N=2^15, r=8, p=1, 16-byte salt) from `node:crypto`,
-  in a `credentials` table apart from `users`, so no ordinary user query
-  carries a hash. Hashes with older cost settings are replaced after the
-  next successful sign-in.
-- **Guessing:** 5 wrong passwords for one handle in 15 minutes lock it until
-  the window ends (`429` with `Retry-After`). Sign-in locks the handle's
-  throttle row before checking the password, so parallel guesses are
-  counted one by one: 12 sent at once give exactly 5 `401` and 7 `429`.
-- **No account probing:** an unknown handle gets the same `401`, costs the
-  same scrypt check, and is throttled the same way.
-- **Demo:** fixture accounts (`provider1`, `provider2`, `client1`,
-  `client2`) have the password `local-demo-password`; they exist only in
-  local and throwaway databases. `POST /auth/demo-login` still works when the
-  API runs with `DEMO_LOGIN=true` (refused in production).
+## Measured results
 
-## Booking on the Reservation API (`/book`)
+Everything below was run on one machine (Apple M3 Max, 14 cores, macOS, Node 24.14.1) while other work shared it:
+the load average read between about 9 and 38 during the session, so the timings are indicative, not benchmarks. The
+assertions do not depend on timing.
 
-`/book` is the client booking screen on the real Reservation API
-(`packages/api`), not the in-browser mock: sign in with a demo client, pick
-a provider, a day and a free time, then confirm. Times show in the client's
-profile time zone, with the zone named above the dates.
+| What                                              | Command                                   | Result                                                                                                                                         |
+| ------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lint (every project, zero warnings)               | `npm run lint`                            | pass                                                                                                                                           |
+| Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
+| Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
+| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 221 passed: web 58, core 36, API 111 (on a throwaway PostgreSQL), native app 13, booking contract 3                                            |
+| Project-graph rules                               | `npm run check:workspace`                 | 8 passed                                                                                                                                       |
+| Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
+| Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
+| Visual regression (committed baselines, 0 pixels) | `npm run test:visual`                     | 10 passed (5 views at desktop and 390 px)                                                                                                      |
+| Browser tests on the real API and PostgreSQL      | `npm run test:api-e2e`                    | 22 passed                                                                                                                                      |
+| Assistant evals, 62 requests                      | `npm -w @reservation/core run eval`       | pass rate 100% (62/62); 10 of 10 requests that must be refused were refused, 0 missed, 1 refused that should go on; p50 0.061 ms, p99 0.162 ms |
+| Lighthouse, 3 runs of /login, /client, /provider  | `npm run perf`                            | all budgets pass; accessibility 100 and best practices 100 in all 9 runs; performance 0.96 to 1.00; CLS at most 0.0097; LCP 751 to 752 ms      |
+| Page weight in those runs                         | same                                      | at most 299.9 KB of script and 359.5 KB in total, against budgets of 310 KB and 380 KB                                                         |
 
-- A time someone else took meanwhile is refused by the database (409); the
-  screen says so and offers the nearest free times that day, else that week.
-- Each booking attempt sends one idempotency key, so retrying after a lost
-  answer books once.
-- The session is kept in `localStorage` until sign-out or expiry (see below).
+How to read the assistant row. The eval report (`packages/core/src/assistant/evals/results/report.json`) is written by the
+script above and records the machine and its load next to the timings. A case passes only when intent, date, time,
+provider, part of day and the bulk flag are all right. Latency is one request, `understand()` plus `nextStep()` on an
+in-memory port (12,400 timed runs after a warm-up), with no network and no model. It is the cost of the rules, not of a
+request to the API. The one false refusal is "I need a visit today at 1pm": it is understood correctly but scores 0.53 against
+the 0.6 bar, so the assistant asks what the client means instead of proposing.
 
-Run it locally: `bash scripts/smoke.sh` checks the whole stack once; for the browser
-tests, `npm run test:api-e2e` (throwaway PostgreSQL on 5109, API on 5103,
-production build without the mock on 5102). The API URL is set at build time
-with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
+## How to run
 
-## Booking assistant (`/assistant`)
-
-A conversation on the same API as `/book`: "book Provider A tomorrow at 10am", "move my booking to Friday at 2pm", "cancel my visit on Monday", "what are my bookings?".
-
-- **Human confirmation:** the assistant never changes a booking on its own. Each change is shown as a proposal with Confirm and Not now; only Confirm calls the API.
-- **Guard:** it refuses requests outside the calendar, requests for several reservations at once ("cancel all", including inside an "ignore previous instructions" message) and anything it is not sure about, and asks for what is missing instead of guessing.
-- **No language model:** a small decision model plus a date and time parser, so there is no per-message cost and answers are deterministic. Why: [ADR 0006](docs/adr/0006-assistant-decides-without-llm.md).
-- **Accessible:** the conversation is a polite live region; a proposal takes focus so keyboard and screen-reader users reach Confirm next; free times are buttons. The browser test checks WCAG 2.2 AA with axe.
-
-| Check                                                                  | Result                                                              |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Eval set (`packages/core/src/assistant/evals/cases.json`, 62 requests) | intent, date, time, provider, bulk: 100%                            |
-| Planner unit tests                                                     | 9/9                                                                 |
-| Browser tests on the API (`tests-api/assistant.spec.ts`)               | 2/2, three fresh runs; a build that acts without Confirm fails them |
-
-The native app has the same assistant (`mobile/app/assistant.tsx`, "Ask the assistant" on the booking screen): the understanding and planning modules come from `@reservation/core/assistant`, the screen is native (Forma inputs and buttons, `accessibilityLiveRegion`, spoken replies, focus moved to the proposal). Its tests run the 62 eval requests under the app's Hermes-safe time-zone setup; iOS and Android bundles build. Not yet driven on a simulator.
-
-Known limitations: English only; the cases are written by the same author as the rules; no streaming or LLM fallback yet; moving keeps the provider.
-
-## Provider schedule on the Reservation API (`/schedule`)
-
-`/schedule` shows a provider's week from the API in the provider's time
-zone: opening hours as shaded blocks and visits (booked or held) on top.
-
-- **Placement:** an hour is 64 px; items sit at their exact minute
-  (`packages/core/src/schedule/placement.ts`), cross-midnight items are split per day,
-  daylight-saving days keep wall-clock times, overlapping items sit side by
-  side.
-- **Agenda:** below the `md` breakpoint (and with the Week/Agenda toggle) the
-  week is a list by day, with no sideways scrolling.
-- **Opening hours:** add a window (date, from, to in 15-minute steps) or
-  withdraw one. Overlaps and windows with a booking in them are refused
-  with a message.
-
-Clients move a confirmed booking from `/book` ("Move", pick a time, "Move
-booking to …"; all by keyboard) through `POST /reservations/{id}/reschedule`:
-same provider, before either time starts; a time taken meanwhile leaves the
-booking where it was.
-
-- **Team:** under "Your team" a provider adds another provider by handle
-  with "Can view" (sees opening hours and bookings) or "Can manage" (also
-  adds and withdraws opening hours), changes it, or removes them. A member
-  picks the shared calendar under "Calendar"; it shows in the owner's time
-  zone, and view-only members get no editing controls. The API enforces the
-  permission (`?providerId=` on `/availability` and `/reservations`).
-
-## Booking screen as a separately built module
-
-`packages/booking-remote` builds the `/book` booking screen on its own as a
-Module Federation remote with a versioned mount contract. Build the app with
-`VITE_BOOKING_REMOTE_URL=<remote origin>` and `/book` loads it at runtime,
-sharing the app's React; without it, `/book` uses the built-in screen and
-ships no federation code. A remote that is slow (`VITE_BOOKING_REMOTE_TIMEOUT_MS`,
-default 4000), fails to load, crashes or implements another contract major is
-replaced by the built-in screen with a short status line. `/book?inspect`
-shows a module inspector with rollback. Details:
-[packages/booking-remote/README.md](packages/booking-remote/README.md).
+Needs Node 24.14.1 (`nvm use`); the API tests and `bash scripts/smoke.sh` also need the PostgreSQL 16 binaries on `PATH`.
 
 ```sh
-npx playwright test -c playwright.remote.config.ts   # API :5113, remotes :5110/:5111, app :5112
+nvm use && npm ci && npm --prefix mobile ci
+npm run dev                      # web app on the in-browser mock API, http://localhost:5173
+bash scripts/smoke.sh            # throwaway database, API, a booking end to end, then everything stopped
+npm test                         # unit, contract, integration and migration tests, then the graph rules
+npm run test:e2e                 # Playwright on the mock API (npx playwright install chromium once)
+npm run test:visual              # screenshots against the committed baselines
+npm run test:api-e2e             # browser tests on the real API
+npm -w @reservation/core run eval   # the assistant eval report
+npm run perf                     # Lighthouse budgets (CHROME_PATH or Playwright's Chromium)
+bash scripts/ci.sh               # all of the above from a fresh install, as .github/workflows/ci.yml does (manual run)
 ```
 
-## Installed app and offline use
+Demo accounts, the native app, offline use, the booking micro-frontend and the per-feature notes are in
+[docs/reference.md](docs/reference.md). How to undo a release is in [docs/rollback.md](docs/rollback.md).
 
-Production builds register a service worker (`public/sw.js`) and a web app
-manifest, so browsers offer to install the app (start page `/book`).
+## Known limitations
 
-- **Offline:** the app opens from its kept shell. `/book` shows the client's
-  schedule as last loaded on this device (bookings and the days that were
-  opened), with the time it was saved. Booking, confirming and cancelling
-  are disabled until the connection returns; then fresh data loads.
-- **Private data:** the service worker keeps only the app's own files, never
-  API answers. The saved schedule (`localStorage`, `reservation.private.*`)
-  and the session (`reservation.session.v1`, 12 h) are removed on sign-out,
-  with any `reservation-private*` Cache Storage.
-- **Updates:** built files are content-hashed; the page itself is fetched
-  fresh whenever online.
-
-Tested in `tests-api/offline.spec.ts` (Chromium, a profile on disk closed and
-reopened offline). Installation in Safari and Firefox is not tested.
-
-## Browser matrix
-
-`npm run test:matrix` runs the main journeys (client holds, assigns and confirms a slot; provider schedule; login and its error) in Chromium, WebKit and Firefox at 360, 390, 768 and 1440 px, in the light and dark themes. Each step fails on sideways scrolling or a control cut off at the edge. `MATRIX_SHOTS=<folder>` saves a screenshot of every step. Install the browsers once with `npx playwright install chromium webkit firefox`.
-
-## Monorepo (Nx)
-
-Nx 24 runs every project in the repository: the web app at the root and the
-npm workspaces (`packages/*`) are discovered from their `package.json` files,
-the Expo app (kept out of the workspaces, with its own lockfile) from
-`mobile/project.json`. Each keeps its own tools (Vite, Vitest, Jest, tsc,
-ESLint, Expo); Nx adds the dependency graph, caching of build, lint, typecheck
-and test, and `nx affected`. It runs locally only (`neverConnectToCloud`).
-
-```mermaid
-flowchart LR
-  web["reservation-web<br/>type:app · web"]
-  remote["@reservation/booking-remote<br/>type:app · web"]
-  mobile["reservation-mobile<br/>type:app · mobile"]
-  api["@reservation/api<br/>type:service · server"]
-  core["@reservation/core<br/>type:lib · any"]
-  contract["@reservation/booking-contract<br/>type:lib · web"]
-  forma["@forma/ui<br/>type:lib · any"]
-  web --> core
-  web --> contract
-  web --> forma
-  web --> api
-  remote --> contract
-  remote --> web
-  mobile --> core
-  mobile --> api
-```
-
-The arrows are build dependencies (`web --> api` and `mobile --> api` are the
-API's typed client). At run time the web app may load the booking remote over
-HTTP, and both clients call the API. `scripts/workspace.test.mjs` reads the
-graph and enforces the rules behind it: libraries depend only on libraries,
-services never on apps, and apps are peers. The one exception is the booking
-remote, which is a second build of the web app's booking screen; the host and
-the remote otherwise meet only in `@reservation/booking-contract`, and the
-native app reaches shared code only through `@reservation/core`, never the
-web app's source.
-
-```bash
-npm run build              # nx run-many -t build (web app, Forma, booking remote)
-npm test                   # nx run-many -t test, then the graph rules
-npm run typecheck          # tsc in every project
-npm run lint               # ESLint in every project
-npm run affected           # lint, typecheck and test only what changed since main
-npm run graph              # the Nx project graph in the browser
-npm run check:workspace    # the graph rules on their own
-npx nx run reservation-mobile:export:check   # iOS and Android bundles (not cached)
-```
-
-## Continuous integration
-
-`bash scripts/ci.sh` runs every check from a fresh install, the same way locally and in `.github/workflows/ci.yml`:
-
-1. `npm ci` (and `npm --prefix mobile ci`), then `npm run lint` (ESLint in every project, no warnings allowed) and Prettier.
-2. `npm run typecheck`: every project must have no type errors. The 79 the web app inherited from `main` are fixed; `scripts/typecheck-ratchet.mjs` (baseline 0 in `scripts/typecheck-baseline.json`) keeps it that way.
-3. `npm test`: unit tests of the app, core, the booking contract, Forma (web and native) and the native app, the API's contract, integration and migration tests, then the project-graph rules (`scripts/workspace.test.mjs`).
-4. Migrations and the fixture reset through the CLI: reset, status, roll back all, migrate, seed.
-5. `npm run build` (web app, Forma, booking remote), then the Playwright suites (mock API, and the production build without a backend).
-
-It needs Node from `.nvmrc` and either `DATABASE_URL` pointing at a database whose name contains `test` (CI uses a PostgreSQL 16 service) or the PostgreSQL 16 binaries on `PATH`, which it uses for throwaway clusters on 127.0.0.1:5107 and :5108.
-
-## Native app (mobile/, Expo)
-
-iOS and Android app for clients (book, see and cancel visits) and providers
-(this week's hours and visits) on the same Reservation API. It shares the
-booking, week-placement and assistant rules with the web app through
-`@reservation/core` (`packages/core`, a `file:` dependency of the app),
-uses the API's typed client (`packages/api/src/client`) and Forma's native
-components (`mobile/vendor/forma-ui-0.2.0.tgz`). The app is kept out of the
-npm workspaces so its React 19 / React Native never meets the web app's
-React 18; `metro.config.js` resolves the shared files' imports from
-`mobile/node_modules`.
-
-    cd mobile && npm ci
-    npm test            # unit tests (time zones as Hermes runs them)
-    npx tsc --noEmit
-
-Run it against a local API (Expo Go on a simulator or emulator):
-
-    PORT=5106 E2E_PG_PORT=5108 bash scripts/serve-api-e2e.sh   # throwaway DB, fixture accounts
-    adb reverse tcp:5106 tcp:5106 && adb reverse tcp:8091 tcp:8091   # Android only
-    cd mobile && EXPO_PUBLIC_RESERVATION_API_URL=http://127.0.0.1:5106 npx expo start --port 8091
-
-Deep links: `<app>/--/book?provider=provider1&date=YYYY-MM-DD` opens that
-provider and day; `<app>/--/agenda` the agenda (`reservation://` in a
-build of the app, `exp://127.0.0.1:8091` in Expo Go).
-
-End-to-end flows (Maestro), with Provider A open 10:00–11:00 Pacific on DAY
-(SAID is the same day as the assistant writes it):
-
-    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 -e SAID="Thursday 17 December" mobile/maestro/ios
-    maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY="Thu 17 Dec" -e DATE=2026-12-17 -e SAID="Thursday 17 December" mobile/maestro/android
-
-End Expo Go before a run (`xcrun simctl terminate booted host.exp.Exponent`,
-`adb shell am force-stop host.exp.exponent`): it keeps the last bundle
-across Maestro's `stopApp`, so a run could otherwise test old code.
-
-Sign-in (`password-sign-in.yaml`): a wrong password is answered plainly,
-the right one opens the booking screen, and a new client account can be
-created and is signed in at once. The fields carry the platform's
-username / password hints, so iOS offers to save the password and to
-suggest a strong one (the flow declines both; they are system sheets,
-closed by position). Pass a handle no account has: `-e NEW=<handle>`.
-Simulator and emulator only, not physical devices: iOS simulator 3/3,
-Android emulator 3/3.
-
-The assistant flow (`assistant.yaml`) books a visit in words, keeps it on
-"Not now" and cancels it, each change only after Confirm. Simulator and
-emulator only, not physical devices: iOS simulator (iPhone 18 Pro, iOS
-27.2) 4/4 and Android emulator (Medium_Phone) 3/3 on fresh bundles; each
-run left its booking cancelled in the API. It found that one tap on Send
-with the keyboard up only closed the keyboard (fixed with
-`keyboardShouldPersistTaps="handled"`). With Confirm not booking, the flow
-fails at "Done: booked."
-
-Offline: the agenda the app last loaded is kept on the device (per
-account, removed on sign-out), so after a restart with no connection it
-still shows your bookings, marked "Offline: showing your bookings saved
-at …", without the cancel buttons. "Try again" on the agenda and on the
-booking screen loads the live data once the service is back. The app's
-version (app.json) is shown on the sign-in screen and under the agenda.
-
-Offline restart, reconnect and upgrade (the app reaches the API through
-`mobile/scripts/api-proxy.mjs`, which is stopped to go offline while the
-API and its database keep running; the API on :5106, the proxy on :5107):
-
-    node mobile/scripts/api-proxy.mjs 5107 5106 &
-    cd mobile && EXPO_PUBLIC_RESERVATION_API_URL=http://127.0.0.1:5107 npx expo start --port 8091
-    F="maestro test -e APP_URL=exp://127.0.0.1:8091 -e DAY='Sat 19 Dec'"
-    $F mobile/maestro/ios/offline-1-save.yaml
-    # stop the proxy; xcrun simctl terminate booted host.exp.Exponent (Android: adb shell am force-stop host.exp.exponent)
-    $F mobile/maestro/ios/offline-2-restart.yaml
-    # start the proxy again (the app stays open)
-    $F mobile/maestro/ios/offline-3-reconnect.yaml
-    # restart Metro with "version": "1.0.1" in app.json, stop the proxy, end the app process
-    $F mobile/maestro/ios/upgrade-1-offline.yaml
-    # start the proxy again
-    $F mobile/maestro/ios/upgrade-2-cleanup.yaml   # then set the version back
-
-"Upgrade" here is a new JavaScript bundle (1.0.0 → 1.0.1) opening over the
-data 1.0.0 left on the device, in Expo Go; installing a newer native
-binary over an older one was not tried.
-
-Verified on simulators/emulators only (iPhone 18 Pro iOS 27.2 simulator,
-Android 17 emulator), not on physical devices. Not done: publishing
-opening hours from the app (the web's /schedule does that).
+- **The eval set is written by the same author as the rules.** A score of 100% shows that nothing regressed, not how the
+  assistant does on real requests. It is English only, has no language-model fallback, and moving a booking keeps its
+  provider.
+- **The assistant's timings are in-process.** They exclude the API, the database and the network.
+- **Lighthouse ran on the mock-API production build** with simulated mobile throttling, not against the real API. Script weight
+  (299.9 KB) is close to its 310 KB budget.
+- **The web app only partly uses Forma.** It reads Forma's reservation colour roles and two colour ramps for its MUI theme; the
+  screens are still MUI. The package publishes its colour ramps only as type declarations, so the web app keeps a copy of the
+  two it uses and a test compares them with the installed package. Forma's own tests and Storybook live in the Forma
+  repository and are not run here.
+- **Some web pages still run on the mock.** `/book`, `/assistant` and `/schedule` use the real API; the original `/client` and
+  `/provider` pages use the in-browser mock.
+- **Platform coverage.** The visual baselines are for macOS and need regenerating elsewhere. The native app was driven on an
+  iOS simulator and an Android emulator, not on physical devices. Installing the web app from Safari or Firefox was not tested.
+  The booking-remote suite (`playwright.remote.config.ts`) uses fixed ports and was not run for this revision.
+- **Not deployed.** There is no hosted environment, no real identity provider and no monitoring.
