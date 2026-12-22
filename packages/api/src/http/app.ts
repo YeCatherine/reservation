@@ -9,6 +9,12 @@ import {
   Module,
 } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import {
+  createTracer,
+  formatTraceparent,
+  parseTraceparent,
+  type Tracer,
+} from '@reservation/core/trace';
 import { AuthGuard } from './auth';
 import {
   type ApiConfig,
@@ -34,6 +40,59 @@ export interface ApiDeps {
   /** Origins allowed to call the API from a browser (the web app). */
   corsOrigins?: string[];
   logger?: boolean;
+  /** Records one server span per request; defaults to an in-memory tracer. */
+  tracer?: Tracer;
+}
+
+interface TracedRequest {
+  method: string;
+  path: string;
+  headers: Record<string, string | string[] | undefined>;
+  route?: { path?: string };
+  baseUrl?: string;
+}
+interface TracedResponse {
+  statusCode: number;
+  setHeader(name: string, value: string): void;
+  on(event: 'finish' | 'close', fn: () => void): void;
+}
+
+/**
+ * One server span per request. It continues the caller's W3C traceparent
+ * (or starts a trace), is named by route template so ids never become span
+ * names, and is returned in a traceresponse header so a caller can find it.
+ */
+function traceRequests(tracer: Tracer) {
+  return (req: TracedRequest, res: TracedResponse, next: () => void) => {
+    const incoming = req.headers.traceparent;
+    const parent = parseTraceparent(
+      Array.isArray(incoming) ? incoming[0] : incoming
+    );
+    const span = tracer.start(`${req.method} ${req.path}`, {
+      parent,
+      kind: 'server',
+      attributes: { 'http.request.method': req.method },
+    });
+    res.setHeader('traceresponse', formatTraceparent(span.context));
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      const route = req.route?.path
+        ? `${req.baseUrl ?? ''}${req.route.path}`
+        : undefined;
+      if (route) {
+        span.rename(`${req.method} ${route}`);
+        span.set('http.route', route);
+      }
+      span.set('http.response.status_code', res.statusCode);
+      if (res.statusCode >= 500) span.fail();
+      span.end();
+    };
+    res.on('finish', finish);
+    res.on('close', finish);
+    next();
+  };
 }
 
 @Module({})
@@ -73,12 +132,15 @@ export async function createApi(deps: ApiDeps): Promise<INestApplication> {
           origin: deps.corsOrigins,
           // Browsers hide other response headers from cross-origin pages; the
           // sign-in screen reads Retry-After to say when to try again.
-          exposedHeaders: ['Retry-After'],
+          exposedHeaders: ['Retry-After', 'traceresponse'],
         }
       : false,
   });
   (
     app.getHttpAdapter().getInstance() as { disable(name: string): void }
   ).disable('x-powered-by');
+  app.use(
+    traceRequests(deps.tracer ?? createTracer({ service: 'reservation-api' }))
+  );
   return app;
 }

@@ -1,11 +1,15 @@
 /**
  * Starts the API: DATABASE_URL (required), PORT (5106), HOST (127.0.0.1),
  * API_SECRET (required in production), DEMO_LOGIN=true to allow signing in
- * as a fixture user, CORS_ORIGINS (comma separated).
+ * as a fixture user, CORS_ORIGINS (comma separated), and
+ * OTEL_EXPORTER_OTLP_ENDPOINT to send request spans to an OpenTelemetry
+ * collector (off when unset).
  */
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
+import { createTracer } from '@reservation/core/trace';
 import { createApi } from './http/app';
+import { otlpExporter } from './http/otlp';
 
 const production = process.env.NODE_ENV === 'production';
 const databaseUrl = process.env.DATABASE_URL;
@@ -28,6 +32,14 @@ if (demoLogin && production)
   throw new Error('DEMO_LOGIN is not allowed in production');
 
 const pool = new pg.Pool({ connectionString: databaseUrl, max: 10 });
+const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+const exporter = otlpEndpoint
+  ? otlpExporter({ endpoint: otlpEndpoint, service: 'reservation-api' })
+  : undefined;
+const tracer = createTracer({
+  service: 'reservation-api',
+  onEnd: exporter?.add,
+});
 const app = await createApi({
   pool,
   config: { secret, demoLogin },
@@ -38,6 +50,7 @@ const app = await createApi({
     .map((o) => o.trim())
     .filter(Boolean),
   logger: true,
+  tracer,
 });
 app.enableShutdownHooks();
 const port = Number(process.env.PORT ?? 5106);
