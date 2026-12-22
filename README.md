@@ -81,7 +81,7 @@ assertions do not depend on timing.
 | Lint (every project, zero warnings)               | `npm run lint`                            | pass                                                                                                                                           |
 | Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
 | Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
-| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 221 passed: web 58, core 36, API 111 (on a throwaway PostgreSQL), native app 13, booking contract 3                                            |
+| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 245 passed: web 58, core 52, API 119 (on a throwaway PostgreSQL), native app 13, booking contract 3                                            |
 | Project-graph rules                               | `npm run check:workspace`                 | 8 passed                                                                                                                                       |
 | Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
 | Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
@@ -97,6 +97,41 @@ provider, part of day and the bulk flag are all right. Latency is one request, `
 in-memory port (12,400 timed runs after a warm-up), with no network and no model. It is the cost of the rules, not of a
 request to the API. The one false refusal is "I need a visit today at 1pm": it is understood correctly but scores 0.53 against
 the 0.6 bar, so the assistant asks what the client means instead of proposing.
+
+## Tracing
+
+Every assistant turn is one trace, from reading the message to the write in PostgreSQL. The tracer
+(`packages/core/src/trace`) follows the OpenTelemetry data model and the W3C Trace Context header, with no
+dependencies, so the web app, the API and the native app share it:
+
+- **The assistant** (`packages/core/src/assistant/traced.ts`) opens a turn span with children for understanding,
+  the guard, planning and the write. Reads and writes send a `traceparent` header, so the API's spans join the trace.
+- **The turn stays open until the client decides.** Time spent reading the proposal is its own `assistant.confirm`
+  span, with `confirmed` or `declined` on it: the human check before every write can be measured.
+- **The API** records one server span per request, continues the caller's trace, names spans by route template
+  (`POST /reservations/:reservationId/confirm`, never an id) and returns its span in a `traceresponse` header.
+- **Export** is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` and the API sends OTLP/JSON batches to any
+  OpenTelemetry collector; a collector that is down or refuses costs dropped spans and a warning, never a failed request.
+  In development the web app prints each finished turn to the console as a tree.
+
+A real booking turn, from `packages/api/test/assistant-trace.test.ts` (real HTTP and PostgreSQL; durations from
+one run, load average about 5):
+
+```text
+assistant.turn  12.9 ms  assistant.outcome=done
+  assistant.understand  1.7 ms  assistant.intent=book assistant.confidence=0.649
+  assistant.guard  0.0 ms  assistant.refusal=none
+  assistant.plan  4.4 ms  assistant.step=confirm
+    port.slots  3.8 ms  date=2026-06-11
+      GET /providers/:providerId/slots  2.7 ms  http.response.status_code=200
+  assistant.confirm  0.3 ms  assistant.decision=confirmed
+  assistant.write  6.5 ms  assistant.write.outcome=done
+    POST /reservations  3.2 ms  http.response.status_code=201
+    POST /reservations/:reservationId/confirm  1.7 ms  http.response.status_code=200
+```
+
+The test asserts the shape, not the timings: every API span hangs off a web client span, and the hold and the
+confirmation sit under `assistant.write`. In the test the person "confirms" at once, so `assistant.confirm` is short.
 
 ## How to run
 
@@ -124,6 +159,9 @@ Demo accounts, the native app, offline use, the booking micro-frontend and the p
   assistant does on real requests. It is English only, has no language-model fallback, and moving a booking keeps its
   provider.
 - **The assistant's timings are in-process.** They exclude the API, the database and the network.
+- **Tracing stops at the API.** There are no database spans yet, the native app does not trace, and spans that end in
+  the last two seconds before the API shuts down may not be exported. The OTLP export was tested against a local HTTP
+  server, not a real collector.
 - **Lighthouse ran on the mock-API production build** with simulated mobile throttling, not against the real API. Script weight
   (299.9 KB) is close to its 310 KB budget.
 - **The web app only partly uses Forma.** It reads Forma's reservation colour roles and two colour ramps for its MUI theme; the
