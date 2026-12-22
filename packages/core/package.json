@@ -8,7 +8,8 @@
     "./booking": "./src/booking/alternatives.ts",
     "./schedule": "./src/schedule/placement.ts",
     "./assistant": "./src/assistant/index.ts",
-    "./assistant/evals/cases.json": "./src/assistant/evals/cases.json"
+    "./assistant/evals/cases.json": "./src/assistant/evals/cases.json",
+    "./trace": "./src/trace/index.ts"
   },
   "scripts": {
     "test": "vitest run",
