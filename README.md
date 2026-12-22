@@ -4,6 +4,16 @@ A case study in building a small scheduling product the way a team would have to
 native app, a REST API on PostgreSQL, and a booking assistant that understands requests without a language model and never
 changes a booking without a click on Confirm. It runs locally; nothing is deployed or published.
 
+**At a glance** (every number is from a command in [Measured results](#measured-results)):
+
+- **No double booking, by construction:** PostgreSQL constraints settle races; retries are idempotent.
+- **An assistant that acts on real appointments, safely:** 62/62 eval cases pass, 10 of 10 requests that must be refused
+  are refused, and only a click on Confirm writes.
+- **One trace per assistant turn**, from understanding the message to the database write, with the human decision as its
+  own span ([Tracing](#tracing)).
+- **One product on web, iOS and Android:** the same rules package and design system on both; 245 unit and integration tests,
+  22 browser tests on the real API, accessibility 100 in Lighthouse.
+
 ## The problem
 
 Providers publish opening hours and clients book 15-minute slots. Four things go wrong in a naive version, and the project
@@ -45,7 +55,8 @@ flowchart LR
   WEB --> CL
   MOB --> CL
   REM --> CL
-  CL -->|HTTPS, bearer session| API
+  CL -->|HTTPS, bearer session, W3C traceparent| API
+  API -. optional OTLP/JSON .-> OTEL["OpenTelemetry collector"]
   API -->|transactions, row locks| PG
 ```
 
@@ -61,6 +72,7 @@ client confirms. The decisions are written down in [docs/adr](docs/adr/README.md
 | One OpenAPI contract and a generated client ([ADR 0003](docs/adr/0003-rest-openapi-typed-client.md)) | Hand-written fetch calls and a mock         | The screens used hand-written shapes. Requests and responses are checked against the contract in tests, and a test fails when the committed client types are stale.                                                               |
 | `packages/core`: pure TypeScript with no UI and no network                                           | Copy the rules into the native app          | The web app and the native app run the same booking, schedule and assistant code. `scripts/workspace.test.mjs` fails if the native app imports web source instead.                                                                |
 | Assistant without a language model ([ADR 0006](docs/adr/0006-assistant-decides-without-llm.md))      | A hosted model with tool calls              | A model that acts costs a real appointment when it is wrong, charges per message and adds a network hop to every turn. A small decision model and a parser are deterministic and measured by an eval set.                         |
+| Own dependency-free tracer, OpenTelemetry data model ([Tracing](#tracing))                           | The OpenTelemetry SDK in every client       | The same tracer runs in the browser, the API and React Native with no polyfills, and its OTLP/JSON goes to any collector. The cost: no automatic database or fetch instrumentation, so spans are added by hand where they matter. |
 | Human confirmation on every write                                                                    | Let a confident assistant act               | Only Confirm calls the API. A refusal guard runs before planning: out-of-scope requests, requests for several reservations at once, and anything under the 0.6 confidence bar.                                                    |
 | Forma as a packed, checksum-pinned tarball                                                           | A copy of the design system in this repo    | The in-repo copy drifted from the standalone design system. Both apps now install the same `@forma/ui` 0.2.0 tarball, and a workspace test fails if their lockfiles disagree on its checksum.                                     |
 | Nx project graph with enforced rules                                                                 | Plain npm workspaces                        | Libraries may depend only on libraries, services never on apps, and the host and the booking remote meet only in the contract package. The graph is read by a test, so a new import that breaks a rule fails.                     |
