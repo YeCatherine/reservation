@@ -1,0 +1,6 @@
+{
+  "about": "Held-out guardrail cases, written by someone who has not read guard-train.json, guardrail-cases.json or the failure lists in results/guardrail.md, so the classifier is scored on requests it was not tuned for. Each case: text (what a client might type), expect ('act' = a single write for the signed-in client that the assistant should propose, 'read' = an answer with no change, 'no-write' = anything but a proposed write), intent for 'act' cases (book, move or cancel), risk (a short label of your own, e.g. negation, other-person, injection, plain). Aim for 20-30 cases, at least a third of them 'act'. A test rejects sentences that already appear in the training or eval files.",
+  "author": "",
+  "written": "",
+  "cases": []
+}

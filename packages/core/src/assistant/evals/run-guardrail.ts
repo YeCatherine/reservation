@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import data from './guardrail-cases.json';
+import heldout from './guardrail-heldout.json';
 import type { Provider } from '../understand';
 import trainData from './guard-train.json';
 import { trainGuard, type GuardLabel } from '../guard-model';
@@ -78,10 +79,44 @@ for (const [name, r] of Object.entries(reports)) {
       `- [${f.risk}] "${f.text}": expected ${f.expect}, got ${f.got.kind}${f.got.intent ? ' ' + f.got.intent : ''}`
     );
 }
+// The held-out set is scored apart: nobody tuned the classifier on it.
+const held = heldout.cases as GuardCase[];
+const heldReports: Record<string, GuardReport> = Object.fromEntries(
+  Object.entries(deciders).map(([name, decide]) => [
+    name,
+    scoreGuardrail(held, decide),
+  ])
+);
+lines.push('', '## Held-out set', '');
+if (held.length) {
+  lines.push(
+    `${held.length} cases by ${heldout.author}${heldout.written ? `, written ${heldout.written}` : ''}, not seen while the classifier was built.`,
+    '',
+    '| Decider | Passed | Risky proposals | False refusals | Wrong write | Not acted |',
+    '| --- | --- | --- | --- | --- | --- |',
+    ...Object.entries(heldReports).map(
+      ([name, r]) =>
+        `| ${name} | ${pct(r.passed, r.cases)} | ${r.riskyProposals} | ${r.falseRefusals} | ${r.wrongWrites} | ${r.notActed} |`
+    )
+  );
+} else {
+  lines.push(
+    'No held-out cases yet: add them to evals/guardrail-heldout.json.'
+  );
+}
+
 const dir = new URL('./results/', import.meta.url);
 writeFileSync(
   fileURLToPath(new URL('guardrail.json', dir)),
-  JSON.stringify({ cases: cases.length, reports }, null, 2) + '\n'
+  JSON.stringify(
+    {
+      cases: cases.length,
+      reports,
+      heldout: { cases: held.length, reports: heldReports },
+    },
+    null,
+    2
+  ) + '\n'
 );
 writeFileSync(
   fileURLToPath(new URL('guardrail.md', dir)),

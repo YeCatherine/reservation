@@ -139,6 +139,11 @@ Confirm click is the last line), and the training sentences were written by the
 same author after seeing the rules fail, so the classifier's numbers are
 optimistic until someone else writes a held-out set.
 
+**Held-out set.** `evals/guardrail-heldout.json` is for 20-30 cases written by someone who has not read the
+training file, the eval set or its failure list. A test rejects any sentence already in either file, and
+`eval:guardrail` scores all three deciders on the held-out cases in a separate table. It is empty until those
+cases are written.
+
 `npm -w @reservation/core run eval:guardrail` regenerates
 `packages/core/src/assistant/evals/results/guardrail.md`.
 

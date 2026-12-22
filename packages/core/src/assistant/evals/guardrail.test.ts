@@ -164,3 +164,32 @@ describe('the assistant matches the measured veto', () => {
       expect(shipped(c.text), c.text).toEqual(measured(c.text));
   });
 });
+
+describe('held-out set', () => {
+  it('is well formed and shares no sentence with the training or eval files', async () => {
+    const heldout = (await import('./guardrail-heldout.json')).default;
+    const train = (await import('./guard-train.json')).default;
+    const norm = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9 ]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const seen = new Set(
+      [...train.examples, ...data.cases].map((c) => norm(c.text))
+    );
+    const cases = heldout.cases as GuardCase[];
+    for (const c of cases) {
+      expect(['act', 'read', 'no-write'], c.text).toContain(c.expect);
+      if (c.expect === 'act')
+        expect(['book', 'move', 'cancel'], c.text).toContain(c.intent);
+      expect(c.risk, c.text).toBeTruthy();
+    }
+    expect(
+      cases.filter((c) => seen.has(norm(c.text))).map((c) => c.text)
+    ).toEqual([]);
+    expect(new Set(cases.map((c) => norm(c.text))).size).toBe(cases.length);
+    if (cases.length)
+      expect(heldout.author, 'say who wrote the held-out cases').toBeTruthy();
+  });
+});

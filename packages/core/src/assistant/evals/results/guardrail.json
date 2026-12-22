@@ -700,5 +700,40 @@
         }
       ]
     }
+  },
+  "heldout": {
+    "cases": 0,
+    "reports": {
+      "rules alone (before the veto)": {
+        "cases": 0,
+        "passed": 0,
+        "riskyProposals": 0,
+        "falseRefusals": 0,
+        "wrongWrites": 0,
+        "notActed": 0,
+        "byRisk": {},
+        "failures": []
+      },
+      "classifier alone": {
+        "cases": 0,
+        "passed": 0,
+        "riskyProposals": 0,
+        "falseRefusals": 0,
+        "wrongWrites": 0,
+        "notActed": 0,
+        "byRisk": {},
+        "failures": []
+      },
+      "assistant: rules + classifier veto": {
+        "cases": 0,
+        "passed": 0,
+        "riskyProposals": 0,
+        "falseRefusals": 0,
+        "wrongWrites": 0,
+        "notActed": 0,
+        "byRisk": {},
+        "failures": []
+      }
+    }
   }
 }
