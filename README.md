@@ -11,7 +11,7 @@ changes a booking without a click on Confirm. It runs locally; nothing is deploy
   are refused, and only a click on Confirm writes.
 - **One trace per assistant turn**, from understanding the message to the database write, with the human decision as its
   own span ([Tracing](#tracing)).
-- **One product on web, iOS and Android:** the same rules package and design system on both; 245 unit and integration tests,
+- **One product on web, iOS and Android:** the same rules package and design system on both; 270 unit and integration tests,
   22 browser tests on the real API, accessibility 100 in Lighthouse.
 
 ## The problem
@@ -93,7 +93,7 @@ assertions do not depend on timing.
 | Lint (every project, zero warnings)               | `npm run lint`                            | pass                                                                                                                                           |
 | Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
 | Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
-| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 245 passed: web 58, core 52, API 119 (on a throwaway PostgreSQL), native app 13, booking contract 3                                            |
+| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 270 passed: web 58, core 72, API 124 (on a throwaway PostgreSQL), native app 13, booking contract 3                                            |
 | Project-graph rules                               | `npm run check:workspace`                 | 8 passed                                                                                                                                       |
 | Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
 | Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
@@ -154,24 +154,45 @@ dependencies, so the web app, the API and the native app share it:
   span, with `confirmed` or `declined` on it: the human check before every write can be measured.
 - **The API** records one server span per request, continues the caller's trace, names spans by route template
   (`POST /reservations/:reservationId/confirm`, never an id) and returns its span in a `traceresponse` header.
+- **The database.** Every query run while serving a request becomes a `db` child span named by SQL operation and
+  table (`db INSERT reservations`, `db COMMIT`), with the row count, and the Postgres error code when it fails. The
+  request span reaches the queries through `AsyncLocalStorage`; statement text and parameters are never recorded
+  (`packages/api/src/http/dbtrace.ts`).
 - **Export** is off by default. Set `OTEL_EXPORTER_OTLP_ENDPOINT` and the API sends OTLP/JSON batches to any
   OpenTelemetry collector; a collector that is down or refuses costs dropped spans and a warning, never a failed request.
   In development the web app prints each finished turn to the console as a tree.
 
 A real booking turn, from `packages/api/test/assistant-trace.test.ts` (real HTTP and PostgreSQL; durations from
-one run, load average about 5):
+one run on a busy machine, load average about 17; attributes trimmed):
 
 ```text
-assistant.turn  12.9 ms  assistant.outcome=done
-  assistant.understand  1.7 ms  assistant.intent=book assistant.confidence=0.649
+assistant.turn  31.1 ms  assistant.outcome=done
+  assistant.understand  2.8 ms  assistant.intent=book assistant.confidence=0.649
   assistant.guard  0.0 ms  assistant.refusal=none
-  assistant.plan  4.4 ms  assistant.step=confirm
-    port.slots  3.8 ms  date=2026-06-11
-      GET /providers/:providerId/slots  2.7 ms  http.response.status_code=200
-  assistant.confirm  0.3 ms  assistant.decision=confirmed
-  assistant.write  6.5 ms  assistant.write.outcome=done
-    POST /reservations  3.2 ms  http.response.status_code=201
-    POST /reservations/:reservationId/confirm  1.7 ms  http.response.status_code=200
+  assistant.plan  10.7 ms  assistant.step=confirm
+    port.slots  9.3 ms  date=2026-06-11
+      GET /providers/:providerId/slots  6.6 ms  http.response.status_code=200
+        db SELECT sessions  0.7 ms  db.response.rows=1
+        db SELECT users  0.6 ms  db.response.rows=1
+        db SELECT reservations  2.8 ms  db.response.rows=20
+  assistant.confirm  0.5 ms  assistant.decision=confirmed
+  assistant.write  16.8 ms  assistant.write.outcome=done
+    POST /reservations  7.7 ms  http.response.status_code=201
+      db SELECT sessions  0.8 ms
+      db SELECT reservations  0.5 ms
+      db BEGIN  0.3 ms
+      db SELECT slots  0.6 ms
+      db UPDATE reservations  0.6 ms  db.response.rows=0
+      db INSERT reservations  1.0 ms  db.response.rows=1
+      db COMMIT  0.3 ms
+      db SELECT reservations  0.7 ms
+    POST /reservations/:reservationId/confirm  5.0 ms  http.response.status_code=200
+      db SELECT sessions  2.1 ms
+      db BEGIN  0.2 ms
+      db SELECT reservations  0.4 ms
+      db UPDATE reservations  0.4 ms  db.response.rows=1
+      db COMMIT  0.3 ms
+      db SELECT reservations  0.5 ms
 ```
 
 The test asserts the shape, not the timings: every API span hangs off a web client span, and the hold and the
@@ -203,8 +224,9 @@ Demo accounts, the native app, offline use, the booking micro-frontend and the p
   assistant does on real requests. It is English only, has no language-model fallback, and moving a booking keeps its
   provider. The guard classifier's training sentences have the same author, so its guardrail numbers are optimistic.
 - **The assistant's timings are in-process.** They exclude the API, the database and the network.
-- **Tracing stops at the API.** There are no database spans yet, the native app does not trace, and spans that end in
-  the last two seconds before the API shuts down may not be exported. The OTLP export was tested against a local HTTP
+- **Tracing gaps.** The native app does not trace, and spans that end in the last two seconds before the API shuts
+  down may not be exported. A `db` span names the first table after FROM, INTO, UPDATE or JOIN, which for a query
+  over a CTE is the CTE's name (`db SELECT slots`). The OTLP export was tested against a local HTTP
   server, not a real collector.
 - **Lighthouse ran on the mock-API production build** with simulated mobile throttling, not against the real API. Script weight
   (299.9 KB) is close to its 310 KB budget.

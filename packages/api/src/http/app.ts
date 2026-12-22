@@ -32,6 +32,7 @@ import {
   ReservationsController,
   TeamController,
 } from './controllers';
+import { traceQueries, withSpan } from './dbtrace';
 
 export interface ApiDeps {
   pool: Pool;
@@ -91,7 +92,8 @@ function traceRequests(tracer: Tracer) {
     };
     res.on('finish', finish);
     res.on('close', finish);
-    next();
+    // Queries run while serving this request become its child spans.
+    withSpan(span.context, next);
   };
 }
 
@@ -125,7 +127,9 @@ class ApiModule {
 export async function createApi(deps: ApiDeps): Promise<INestApplication> {
   if (deps.config.secret.length < 32)
     throw new Error('The token secret must be at least 32 characters');
-  const app = await NestFactory.create(ApiModule.with(deps), {
+  const tracer = deps.tracer ?? createTracer({ service: 'reservation-api' });
+  const pool = traceQueries(deps.pool, tracer);
+  const app = await NestFactory.create(ApiModule.with({ ...deps, pool }), {
     logger: deps.logger ? ['error', 'warn', 'log'] : false,
     cors: deps.corsOrigins?.length
       ? {
@@ -139,8 +143,6 @@ export async function createApi(deps: ApiDeps): Promise<INestApplication> {
   (
     app.getHttpAdapter().getInstance() as { disable(name: string): void }
   ).disable('x-powered-by');
-  app.use(
-    traceRequests(deps.tracer ?? createTracer({ service: 'reservation-api' }))
-  );
+  app.use(traceRequests(tracer));
   return app;
 }
