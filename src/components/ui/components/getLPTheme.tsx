@@ -1,8 +1,7 @@
 import { alpha, ThemeOptions } from '@mui/material/styles';
 import { red } from '@mui/material/colors';
 import { PaletteMode } from '@mui/material';
-import { color as p } from '@forma/tokens/primitive';
-import { colors as formaColors } from '@forma/tokens/semantic';
+import { cobalt, formaRoles, neutral } from './forma';
 
 declare module '@mui/material/styles/createPalette' {
   interface ColorRange {
@@ -27,16 +26,16 @@ declare module '@mui/material/styles/createPalette' {
  * reservation theme below; this ramp is for the component tints.
  */
 export const brand = {
-  '50': p.cobalt[50],
-  '100': p.cobalt[100],
-  '200': p.cobalt[200],
-  '300': p.cobalt[300],
-  '400': p.cobalt[400],
-  '500': p.cobalt[500],
-  '600': p.cobalt[600],
-  '700': p.cobalt[700],
-  '800': p.cobalt[800],
-  '900': p.cobalt[900],
+  '50': cobalt[50],
+  '100': cobalt[100],
+  '200': cobalt[200],
+  '300': cobalt[300],
+  '400': cobalt[400],
+  '500': cobalt[500],
+  '600': cobalt[600],
+  '700': cobalt[700],
+  '800': cobalt[800],
+  '900': cobalt[900],
 };
 
 export const secondary = {
@@ -55,16 +54,16 @@ export const secondary = {
 
 /** Forma's slate neutrals (500 kept as a light border tone, as before). */
 export const gray = {
-  '50': p.neutral[50],
-  '100': p.neutral[100],
-  '200': p.neutral[200],
-  '300': p.neutral[300],
-  '400': p.neutral[400],
-  '500': p.neutral[200],
-  '600': p.neutral[600],
-  '700': p.neutral[700],
-  '800': p.neutral[800],
-  '900': p.neutral[900],
+  '50': neutral[50],
+  '100': neutral[100],
+  '200': neutral[200],
+  '300': neutral[300],
+  '400': neutral[400],
+  '500': neutral[200],
+  '600': neutral[600],
+  '700': neutral[700],
+  '800': neutral[800],
+  '900': neutral[900],
 };
 
 export const reserved = {
@@ -79,9 +78,6 @@ export const reserved = {
   '800': '#120526',
   '900': '#0C031C',
 };
-
-/** Forma's reservation theme for a mode: the single source of the brand's roles. */
-export const formaRoles = (mode: PaletteMode) => formaColors.reservation[mode];
 
 const getDesignTokens = (mode: PaletteMode) => ({
   palette: {

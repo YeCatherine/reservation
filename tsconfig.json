@@ -16,11 +16,7 @@
     "strict": false,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true,
-    /* Forma's token source, shared with the native app and the other products */
-    "paths": {
-      "@forma/tokens/*": ["./packages/forma/tokens/*"]
-    }
+    "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
   "references": [

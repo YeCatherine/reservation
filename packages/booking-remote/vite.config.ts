@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { federation } from '@module-federation/vite';
@@ -24,14 +23,6 @@ export default defineConfig({
       dts: false,
     }),
   ],
-  resolve: {
-    // The host screens it bundles take their theme from Forma's token source.
-    alias: {
-      '@forma/tokens': fileURLToPath(
-        new URL('../forma/tokens', import.meta.url)
-      ),
-    },
-  },
   build: {
     target: 'es2022',
     outDir: process.env.BOOKING_REMOTE_OUT ?? 'dist',

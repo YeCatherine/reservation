@@ -38,7 +38,7 @@ The rollback command refuses to run unless `--yes-reset` names the database, the
 
 ## Forma (shared design tokens)
 
-Apps that use Forma depend on a versioned tarball (`vendor/forma-ui-<version>.tgz`). To roll back, point the dependency at the previous tarball, run `npm install`, and commit the lockfile. Inside this repo, revert the Forma commit; its tests check the outputs and contrast.
+Forma lives in its own repository. The web app and the native app install the same versioned tarball (`mobile/vendor/forma-ui-<version>.tgz`), pinned by the integrity hash in each lockfile. To roll back, point both `package.json` files at the previous tarball, run `npm install` in the repository root and in `mobile/`, and commit both lockfiles; `scripts/workspace.test.mjs` fails if the two apps disagree on the tarball or its checksum.
 
 ## Runtime
 

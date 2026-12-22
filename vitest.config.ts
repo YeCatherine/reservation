@@ -9,7 +9,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      // Playwright specs in tests/ and the Forma workspace have their own runners.
+      // Playwright specs in tests/ have their own runner.
       include: ['src/**/*.test.{ts,tsx}'],
       environment: 'node',
     },

@@ -5,9 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readdirSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, posix } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -75,7 +76,6 @@ const deps = (name) =>
 
 test('every client, service and library is one Nx project', () => {
   assert.deepEqual(Object.keys(graph.nodes).sort(), [
-    '@forma/ui',
     '@reservation/api',
     '@reservation/booking-contract',
     '@reservation/booking-remote',
@@ -145,4 +145,33 @@ test('web and mobile share rules only through @reservation/core', () => {
       `mobile does not import web code: reservation-mobile -> ${target}`
     );
   }
+});
+
+// Forma is a separate design system: both apps install the same packed,
+// versioned tarball, pinned by the integrity hash in each lockfile. There
+// is no in-repo copy to drift from the standalone design system.
+test('web and mobile install the same checksum-pinned Forma tarball', () => {
+  const read = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+  const spec = (pkg) => pkg.dependencies['@forma/ui'];
+  const web = read('package.json');
+  const mobile = read('mobile/package.json');
+  const target = (dir, pkg) =>
+    resolve(ROOT, dir, spec(pkg).replace(/^file:/, ''));
+  const tarball = target('.', web);
+  assert.equal(tarball, target('mobile', mobile), 'same tarball file');
+  assert.ok(existsSync(tarball), 'the tarball is vendored in the repo');
+  const sha512 =
+    'sha512-' +
+    createHash('sha512').update(readFileSync(tarball)).digest('base64');
+  for (const lock of ['package-lock.json', 'mobile/package-lock.json']) {
+    assert.equal(
+      read(lock).packages['node_modules/@forma/ui'].integrity,
+      sha512,
+      `${lock} pins the tarball's checksum`
+    );
+  }
+  assert.ok(
+    !existsSync(join(ROOT, 'packages/forma')),
+    'no in-repo copy of the design system'
+  );
 });

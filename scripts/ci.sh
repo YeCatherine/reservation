@@ -25,8 +25,8 @@ npm run typecheck
 
 step "unit, contract, integration and migration tests; project graph rules"
 # Every project's own runner through Nx: Vitest (web app, core, booking
-# contract, API against PostgreSQL), Forma's Vitest and Jest, the native
-# app's Vitest. Then scripts/workspace.test.mjs on the Nx project graph.
+# contract, API against PostgreSQL), the native app's Vitest. Then
+# scripts/workspace.test.mjs on the Nx project graph.
 npm test
 
 step "migrations and fixture reset through the CLI"
@@ -52,7 +52,7 @@ api db:seed -- --yes-reset="$db"
 api db:status
 
 step "builds"
-# Web app (tsc, vite build), Forma, and the booking remote.
+# Web app (tsc, vite build) and the booking remote.
 npm run build
 
 step "browser tests (mock API, and production build without a backend)"
