@@ -15,4 +15,12 @@ TypeScript source with no UI and no network access:
 ```sh
 npm -w @reservation/core test        # Vitest, in America/Los_Angeles
 npm -w @reservation/core run typecheck
+npm -w @reservation/core run eval    # assistant eval report, rewrites src/assistant/evals/results/report.json
 ```
+
+The eval report (`src/assistant/evals/report.ts`) runs every case in `cases.json` and
+summarises the pass rate (a case passes only when intent, date, time, provider, part of
+day and bulk flag are all right), the refusals (expected, caught, missed, false) and the
+p50/p99 latency of one request, `understand()` plus `nextStep()` on an in-memory port.
+The committed `results/report.json` records the machine and its load average with the
+timings.

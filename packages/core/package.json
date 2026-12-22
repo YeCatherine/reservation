@@ -12,6 +12,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "eval": "vite-node src/assistant/evals/run.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
   },

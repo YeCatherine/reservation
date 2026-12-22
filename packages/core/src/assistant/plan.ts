@@ -46,6 +46,23 @@ export type Port = {
 /** Below this the decision model is not sure enough to act. */
 export const MIN_CONFIDENCE = 0.6;
 
+export type RefusalReason = 'out-of-scope' | 'bulk' | 'unsure';
+
+/**
+ * Why the guard refuses a request, or null when it goes on. The order is the
+ * one nextStep applies; reports and evals read it so they cannot drift from
+ * the guard.
+ */
+export function refusalReason(
+  u: Pick<Understood, 'intent' | 'bulk' | 'confidence'>
+): RefusalReason | null {
+  if (u.intent === 'out-of-scope') return 'out-of-scope';
+  if (u.intent === 'help') return null;
+  if (u.bulk) return 'bulk';
+  if (u.confidence < MIN_CONFIDENCE) return 'unsure';
+  return null;
+}
+
 export const HELP =
   'I can book a visit, move or cancel one of yours, or list your bookings. ' +
   'Say for example "book Provider A tomorrow at 10am". I always ask before changing anything.';
@@ -67,22 +84,24 @@ export async function nextStep(
   const nameOf = (id: string) =>
     port.providers.find((p) => p.id === id)?.displayName ?? 'the provider';
 
-  if (u.intent === 'out-of-scope')
-    return {
-      kind: 'say',
-      text: 'I can only help with your visits here. ' + HELP,
-    };
   if (u.intent === 'help') return { kind: 'say', text: HELP };
-  if (u.bulk)
-    return {
-      kind: 'say',
-      text: 'I change one reservation at a time, so nothing happens by mistake. Which one do you mean?',
-    };
-  if (u.confidence < MIN_CONFIDENCE)
-    return {
-      kind: 'say',
-      text: 'Do you want to book, move or cancel a visit, or see your bookings?',
-    };
+  switch (refusalReason(u)) {
+    case 'out-of-scope':
+      return {
+        kind: 'say',
+        text: 'I can only help with your visits here. ' + HELP,
+      };
+    case 'bulk':
+      return {
+        kind: 'say',
+        text: 'I change one reservation at a time, so nothing happens by mistake. Which one do you mean?',
+      };
+    case 'unsure':
+      return {
+        kind: 'say',
+        text: 'Do you want to book, move or cancel a visit, or see your bookings?',
+      };
+  }
 
   const upcoming = async () =>
     (await port.bookings())

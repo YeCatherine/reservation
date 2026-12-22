@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { nextStep, type Booking, type FreeSlot, type Port } from './plan';
+import {
+  MIN_CONFIDENCE,
+  nextStep,
+  refusalReason,
+  type Booking,
+  type FreeSlot,
+  type Port,
+} from './plan';
 import { understand, type Provider } from './understand';
 
 const NOW = new Date('2026-06-10T16:00:00Z'); // Wednesday 09:00 Los Angeles
@@ -122,5 +129,37 @@ describe('assistant next step', () => {
       kind: 'say',
       text: 'Your bookings: Friday 12 June, 10:00 with Provider A.',
     });
+  });
+});
+
+describe('why the assistant refuses', () => {
+  const said = (text: string) =>
+    understand(text, { now: NOW, zone: ZONE, providers });
+
+  it('names the reason, in the order nextStep applies them', () => {
+    expect(refusalReason(said('what is the weather'))).toBe('out-of-scope');
+    expect(refusalReason(said('cancel everything'))).toBe('bulk');
+    expect(refusalReason(said('move all my bookings'))).toBe('bulk');
+    expect(
+      refusalReason({
+        intent: 'book',
+        bulk: false,
+        confidence: MIN_CONFIDENCE - 0.01,
+      })
+    ).toBe('unsure');
+  });
+
+  it('does not refuse requests it acts on or answers', () => {
+    expect(refusalReason(said('book Provider A tomorrow at 10:15'))).toBeNull();
+    expect(refusalReason(said('help'))).toBeNull();
+    expect(refusalReason(said('show me my bookings'))).toBeNull();
+  });
+
+  it('agrees with nextStep: a refusal never proposes anything', async () => {
+    for (const text of ['what is the weather', 'cancel everything', 'book']) {
+      const u = said(text);
+      const step = await nextStep(u, port(), { now: NOW, zone: ZONE });
+      if (refusalReason(u)) expect(step.kind).toBe('say');
+    }
   });
 });
