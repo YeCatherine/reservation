@@ -37,10 +37,17 @@ export type Step =
 
 export type Port = {
   providers: Provider[];
-  /** The provider's slots on a local date (free, taken and past). */
-  slots: (providerId: string, date: string) => Promise<FreeSlot[]>;
+  /**
+   * The provider's slots on a local date (free, taken and past). traceparent,
+   * when given, is the W3C header to send so the read joins the turn's trace.
+   */
+  slots: (
+    providerId: string,
+    date: string,
+    traceparent?: string
+  ) => Promise<FreeSlot[]>;
   /** The client's reservations. */
-  bookings: () => Promise<Booking[]>;
+  bookings: (traceparent?: string) => Promise<Booking[]>;
 };
 
 /** Below this the decision model is not sure enough to act. */

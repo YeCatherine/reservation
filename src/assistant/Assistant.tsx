@@ -20,19 +20,26 @@ import {
 } from '../booking/session';
 import SignIn from '../booking/SignIn';
 import {
-  nextStep,
-  understand,
+  proposal as pickedProposal,
+  tracedTurn,
   type Action,
+  type Decision,
   type FreeSlot,
   type Port,
   type Provider,
   type Step,
+  type WriteOutcome,
 } from '@reservation/core/assistant';
+import { tracer } from './tracing';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 type Line = { id: number; from: 'you' | 'assistant'; text: string };
+
+/** The W3C header for a request, when the call belongs to a trace. */
+const traceHeaders = (traceparent?: string) =>
+  traceparent ? { traceparent } : undefined;
 
 const newKey = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -53,6 +60,8 @@ export default function Assistant() {
   const proposal = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+  // The open turn's trace: Confirm and Not now close it.
+  const decision = useRef<Decision | null>(null);
   const zone = session?.user.timezone ?? dayjs.tz.guess();
 
   useEffect(() => {
@@ -74,7 +83,7 @@ export default function Assistant() {
   const port: Port = useMemo(
     () => ({
       providers,
-      slots: async (providerId, date) => {
+      slots: async (providerId, date, traceparent) => {
         const from = dayjs.tz(date, zone);
         const { data } = await api.GET('/providers/{providerId}/slots', {
           params: {
@@ -84,11 +93,16 @@ export default function Assistant() {
               to: from.add(1, 'day').toISOString(),
             },
           },
+          headers: traceHeaders(traceparent),
         });
         return (data ?? []) as FreeSlot[];
       },
-      bookings: async () =>
-        ((await api.GET('/reservations')).data ?? []) as never,
+      bookings: async (traceparent) =>
+        ((
+          await api.GET('/reservations', {
+            headers: traceHeaders(traceparent),
+          })
+        ).data ?? []) as never,
     }),
     [providers, zone]
   );
@@ -99,16 +113,16 @@ export default function Assistant() {
     setDraft('');
     setBusy(true);
     try {
-      const next = await nextStep(
-        understand(text, { now: new Date(), zone, providers }),
-        port,
-        {
-          now: new Date(),
-          zone,
-        }
+      decision.current?.decline();
+      const turn = await tracedTurn(
+        tracer,
+        text,
+        { now: new Date(), zone },
+        port
       );
-      setStep(next);
-      say('assistant', next.text);
+      decision.current = turn;
+      setStep(turn.step);
+      say('assistant', turn.step.text);
     } catch {
       say(
         'assistant',
@@ -131,53 +145,73 @@ export default function Assistant() {
         '?',
       action: { type: 'book', slot, providerId },
     };
+    decision.current?.decline();
+    decision.current = pickedProposal(tracer, next.action);
     setStep(next);
     say('assistant', next.text);
+  };
+
+  /** The write itself; every request carries the write span's traceparent. */
+  const write = async (
+    action: Action,
+    traceparent: string
+  ): Promise<WriteOutcome> => {
+    const headers = traceHeaders(traceparent);
+    if (action.type === 'book') {
+      const held = await api.POST('/reservations', {
+        body: { slotId: action.slot.id, idempotencyKey: newKey() },
+        headers,
+      });
+      const ok =
+        held.data &&
+        (held.data.status === 'confirmed' ||
+          (
+            await api.POST('/reservations/{reservationId}/confirm', {
+              params: { path: { reservationId: held.data.id } },
+              headers,
+            })
+          ).data);
+      say(
+        'assistant',
+        ok
+          ? 'Done: booked.'
+          : 'That time was just taken. Nothing was booked. Ask me for another time.'
+      );
+      return ok ? 'done' : 'refused';
+    }
+    if (action.type === 'cancel') {
+      const res = await api.POST('/reservations/{reservationId}/cancel', {
+        params: { path: { reservationId: action.booking.id } },
+        headers,
+      });
+      say(
+        'assistant',
+        res.data
+          ? 'Done: cancelled.'
+          : 'It could not be cancelled (it may have started). Nothing changed.'
+      );
+      return res.data ? 'done' : 'refused';
+    }
+    const res = await api.POST('/reservations/{reservationId}/reschedule', {
+      params: { path: { reservationId: action.booking.id } },
+      body: { slotId: action.slot.id },
+      headers,
+    });
+    say(
+      'assistant',
+      res.data
+        ? 'Done: moved.'
+        : 'That time was just taken. Your visit stays where it was.'
+    );
+    return res.data ? 'done' : 'refused';
   };
 
   const run = async (action: Action) => {
     setBusy(true);
     try {
-      if (action.type === 'book') {
-        const held = await api.POST('/reservations', {
-          body: { slotId: action.slot.id, idempotencyKey: newKey() },
-        });
-        const ok =
-          held.data &&
-          (held.data.status === 'confirmed' ||
-            (
-              await api.POST('/reservations/{reservationId}/confirm', {
-                params: { path: { reservationId: held.data.id } },
-              })
-            ).data);
-        say(
-          'assistant',
-          ok
-            ? 'Done: booked.'
-            : 'That time was just taken. Nothing was booked. Ask me for another time.'
-        );
-      } else if (action.type === 'cancel') {
-        const res = await api.POST('/reservations/{reservationId}/cancel', {
-          params: { path: { reservationId: action.booking.id } },
-        });
-        say(
-          'assistant',
-          res.data
-            ? 'Done: cancelled.'
-            : 'It could not be cancelled (it may have started). Nothing changed.'
-        );
-      } else {
-        const res = await api.POST('/reservations/{reservationId}/reschedule', {
-          params: { path: { reservationId: action.booking.id } },
-          body: { slotId: action.slot.id },
-        });
-        say(
-          'assistant',
-          res.data
-            ? 'Done: moved.'
-            : 'That time was just taken. Your visit stays where it was.'
-        );
-      }
+      const open = decision.current ?? pickedProposal(tracer, action);
+      decision.current = null;
+      await open.confirm((traceparent) => write(action, traceparent));
     } catch {
       say(
         'assistant',
@@ -261,6 +295,8 @@ export default function Assistant() {
               <Button
                 disabled={busy}
                 onClick={() => {
+                  decision.current?.decline();
+                  decision.current = null;
                   setStep(null);
                   say('assistant', 'OK, nothing changed.');
                   input.current?.focus();
