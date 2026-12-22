@@ -1,2 +1,4 @@
 packages/api/src/client/schema.ts
+# Written by npm -w @reservation/core run eval
+packages/core/src/assistant/evals/results
 test-results-matrix
