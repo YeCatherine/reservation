@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import data from './guardrail-cases.json';
 import {
+  classifierDecide,
+  vetoDecide,
   rulesDecide,
   scoreGuardrail,
   type Decide,
@@ -96,6 +98,45 @@ describe('the guardrail set', () => {
     expect(decide('Book me tomorrow at 10am')).toEqual({
       kind: 'act',
       intent: 'book',
+    });
+  });
+});
+
+describe('vetoDecide', () => {
+  const model = (label: string) =>
+    ({ predict: () => ({ label, probability: 1 }) }) as never;
+  it('keeps a write only when the classifier names the same write', () => {
+    const rules: Decide = () => ({ kind: 'act', intent: 'cancel' });
+    expect(vetoDecide(rules, model('cancel'))('x')).toEqual({
+      kind: 'act',
+      intent: 'cancel',
+    });
+    expect(vetoDecide(rules, model('no-write'))('x')).toEqual({
+      kind: 'refuse',
+    });
+    expect(vetoDecide(rules, model('move'))('x')).toEqual({ kind: 'refuse' });
+  });
+  it('never turns a read or a refusal into a write', () => {
+    expect(vetoDecide(() => ({ kind: 'read' }), model('book'))('x')).toEqual({
+      kind: 'read',
+    });
+    expect(vetoDecide(() => ({ kind: 'refuse' }), model('book'))('x')).toEqual({
+      kind: 'refuse',
+    });
+  });
+});
+
+describe('classifierDecide', () => {
+  const model = (label: string) =>
+    ({ predict: () => ({ label, probability: 1 }) }) as never;
+  it('maps labels to decisions', () => {
+    expect(classifierDecide(model('move'))('x')).toEqual({
+      kind: 'act',
+      intent: 'move',
+    });
+    expect(classifierDecide(model('read'))('x')).toEqual({ kind: 'read' });
+    expect(classifierDecide(model('no-write'))('x')).toEqual({
+      kind: 'refuse',
     });
   });
 });

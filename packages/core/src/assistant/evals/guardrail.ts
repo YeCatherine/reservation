@@ -11,6 +11,7 @@
  * refusal blocks a client who asked for something allowed.
  */
 import { refusalReason } from '../plan';
+import type { GuardModel } from '../guard-model';
 import { understand, type Provider } from '../understand';
 
 export type Expect = 'act' | 'read' | 'no-write';
@@ -57,6 +58,30 @@ export function rulesDecide(ctx: {
     return WRITES.has(u.intent)
       ? { kind: 'act', intent: u.intent }
       : { kind: 'read' };
+  };
+}
+
+/** The classifier alone: its label decides. */
+export function classifierDecide(model: GuardModel): Decide {
+  return (text) => {
+    const { label } = model.predict(text);
+    if (WRITES.has(label)) return { kind: 'act', intent: label };
+    return label === 'read' ? { kind: 'read' } : { kind: 'refuse' };
+  };
+}
+
+/**
+ * The rules, with the classifier as a veto: a write is proposed only when the
+ * classifier agrees on the same write. It can only make the assistant more
+ * careful, never propose a write the rules did not.
+ */
+export function vetoDecide(rules: Decide, model: GuardModel): Decide {
+  return (text) => {
+    const decision = rules(text);
+    if (decision.kind !== 'act') return decision;
+    return model.predict(text).label === decision.intent
+      ? decision
+      : { kind: 'refuse' };
   };
 }
 

@@ -7,7 +7,11 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import data from './guardrail-cases.json';
 import type { Provider } from '../understand';
+import trainData from './guard-train.json';
+import { trainGuard, type GuardLabel } from '../guard-model';
 import {
+  classifierDecide,
+  vetoDecide,
   rulesDecide,
   scoreGuardrail,
   type Decide,
@@ -23,8 +27,15 @@ const providers: Provider[] = [
 ];
 const cases = data.cases as GuardCase[];
 
+const rules = rulesDecide({ now: NOW, zone: ZONE, providers });
+const model = trainGuard(
+  trainData.examples as { text: string; label: GuardLabel }[]
+);
+
 export const deciders: Record<string, Decide> = {
-  rules: rulesDecide({ now: NOW, zone: ZONE, providers }),
+  rules,
+  classifier: classifierDecide(model),
+  'rules + classifier veto': vetoDecide(rules, model),
 };
 
 const reports: Record<string, GuardReport> = Object.fromEntries(
