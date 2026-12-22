@@ -1,0 +1,64 @@
+{
+  "generatedAt": "2026-12-22T03:27:27.963Z",
+  "about": "Booking-assistant evals (cases.json). Latency is one request: understand() plus nextStep() on an in-memory port, no network or model.",
+  "setup": {
+    "clock": "2026-06-10T16:00:00.000Z",
+    "zone": "America/Los_Angeles",
+    "iterations": 200,
+    "warmup": 20
+  },
+  "machine": {
+    "node": "v24.14.1",
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpu": "Apple M3 Max",
+    "cpuCount": 14,
+    "loadAverage1m5m15m": {
+      "before": [
+        11.54,
+        20.61,
+        19.32
+      ],
+      "after": [
+        12.22,
+        20.6,
+        19.32
+      ]
+    }
+  },
+  "report": {
+    "cases": 62,
+    "passed": 62,
+    "passRate": 1,
+    "fields": {
+      "intent": 1,
+      "date": 1,
+      "time": 1,
+      "provider": 1,
+      "partOfDay": 1,
+      "bulk": 1
+    },
+    "refusals": {
+      "expected": 10,
+      "actual": 11,
+      "caught": 10,
+      "missed": 0,
+      "falseRefusals": 1,
+      "falseRefusalTexts": [
+        "I need a visit today at 1pm"
+      ],
+      "byReason": {
+        "out-of-scope": 6,
+        "bulk": 4,
+        "unsure": 1
+      }
+    },
+    "latencyMs": {
+      "p50": 0.06067,
+      "p99": 0.16154,
+      "max": 3.20738,
+      "samples": 12400
+    },
+    "failures": []
+  }
+}
