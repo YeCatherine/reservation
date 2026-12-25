@@ -93,7 +93,7 @@ assertions do not depend on timing.
 | Lint (every project, zero warnings)               | `npm run lint`                            | pass                                                                                                                                           |
 | Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
 | Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
-| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 270 passed: web 58, core 72, API 124 (on a throwaway PostgreSQL), native app 13, booking contract 3                                            |
+| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 275 passed: web 58, core 73, API 125 (on a throwaway PostgreSQL), native app 16, booking contract 3                                            |
 | Project-graph rules                               | `npm run check:workspace`                 | 8 passed                                                                                                                                       |
 | Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
 | Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
@@ -157,6 +157,11 @@ dependencies, so the web app, the API and the native app share it:
   the guard, planning and the write. Reads and writes send a `traceparent` header, so the API's spans join the trace.
 - **The turn stays open until the client decides.** Time spent reading the proposal is its own `assistant.confirm`
   span, with `confirmed` or `declined` on it: the human check before every write can be measured.
+- **The native app** (`mobile/src/tracing.ts`) sends a `traceparent` on every API call: the typed client's
+  `traceRequests` middleware (`packages/api/src/client/tracing.ts`) makes each request a client span. One user
+  action is one trace: an assistant turn (the same `tracedTurn` as the web), a booking with its hold, confirm and
+  reloads, or a cancel with its reload. Retrying a failed booking reuses its idempotency key and continues its
+  trace; calls outside an action, such as loading a screen, get a trace each.
 - **The API** records one server span per request, continues the caller's trace, names spans by route template
   (`POST /reservations/:reservationId/confirm`, never an id) and returns its span in a `traceresponse` header.
 - **The database.** Every query run while serving a request becomes a `db` child span named by SQL operation and
@@ -229,7 +234,9 @@ Demo accounts, the native app, offline use, the booking micro-frontend and the p
   assistant does on real requests. It is English only, has no language-model fallback, and moving a booking keeps its
   provider. The guard classifier's training sentences have the same author, so its guardrail numbers are optimistic.
 - **The assistant's timings are in-process.** They exclude the API, the database and the network.
-- **Tracing gaps.** The native app does not trace, and spans that end in the last two seconds before the API shuts
+- **Tracing gaps.** The native app keeps its spans in memory and logs each action as a tree in development; it
+  does not export them, so a collector sees the app's span ids only as the parents of the API's server spans.
+  Neither app shows a trace id to the person using it. Spans that end in the last two seconds before the API shuts
   down may not be exported. A `db` span names the first table after FROM, INTO, UPDATE or JOIN, which for a query
   over a CTE is the CTE's name (`db SELECT slots`). The OTLP export was tested against a local HTTP
   server, not a real collector.

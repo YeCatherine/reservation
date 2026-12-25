@@ -392,6 +392,17 @@ Run it against a local API (Expo Go on a simulator or emulator):
     adb reverse tcp:5106 tcp:5106 && adb reverse tcp:8091 tcp:8091   # Android only
     cd mobile && EXPO_PUBLIC_RESERVATION_API_URL=http://127.0.0.1:5106 npx expo start --port 8091
 
+Tracing: every API call sends a W3C `traceparent` (`00-<32 hex trace id>-<16 hex span id>-01`), so
+the API's request and database spans join the app's trace instead of starting their own. The app uses
+the same dependency-free tracer as the web app and the API (`@reservation/core/trace`) and the typed
+client's `traceRequests` middleware (`packages/api/src/client/tracing.ts`); `src/tracing.ts` holds the
+app's tracer and its user actions. One action is one trace: an assistant turn from its reads to the
+write, a booking with its hold, confirm and reloads (a retry of the same booking stays in its trace), a
+cancel with its reload. Any other call, such as loading a screen, is a trace of its own. Spans stay on
+the device; in development each finished action is logged to the Metro console as a tree. Tests:
+`mobile/src/tracing.test.ts` (header format, one trace per action) and
+`packages/api/test/mobile-trace.test.ts` (the API continues the app's trace down to its database spans).
+
 Deep links: `<app>/--/book?provider=provider1&date=YYYY-MM-DD` opens that
 provider and day; `<app>/--/agenda` the agenda (`reservation://` in a
 build of the app, `exp://127.0.0.1:8091` in Expo Go).
