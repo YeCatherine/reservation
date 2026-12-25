@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 import { createReservationClient } from '../../packages/api/src/client';
+import { traceRequests } from '../../packages/api/src/client/tracing';
+import { tracer } from './tracing';
 
 export type {
   Availability,
@@ -19,4 +21,10 @@ export const API_URL = (
   (Platform.OS === 'android' ? 'http://10.0.2.2:5106' : 'http://127.0.0.1:5106')
 ).replace(/\/+$/, '');
 
+/**
+ * Every call sends a W3C traceparent, so the API continues the app's trace:
+ * a call made with actionHeaders(span) joins that action's trace, any other
+ * call starts its own (src/tracing.ts).
+ */
 export const api = createReservationClient(API_URL);
+api.use(traceRequests(tracer));

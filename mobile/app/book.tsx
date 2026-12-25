@@ -10,7 +10,9 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { suggestAlternatives } from '@reservation/core/booking';
+import type { SpanContext } from '@reservation/core/trace';
 import { api, type Slot, type User } from '../src/api';
+import { actionHeaders, startAction } from '../src/tracing';
 import { useSession } from '../src/useSession';
 import { day, dayjs, time, zoneName } from '../src/time';
 
@@ -44,7 +46,12 @@ export default function Book() {
   const [busy, setBusy] = useState(false);
   /** Bumped by "Try again" to load the providers again. */
   const [reload, setReload] = useState(0);
-  const attempt = useRef<{ slotId: string; key: string } | null>(null);
+  /** One booking attempt: retries reuse its idempotency key and its trace. */
+  const attempt = useRef<{
+    slotId: string;
+    key: string;
+    trace?: SpanContext;
+  } | null>(null);
 
   useEffect(() => {
     if (!session) router.replace('/');
@@ -78,13 +85,18 @@ export default function Book() {
   }, [session, params.provider, params.date, days, reload]);
 
   const loadSlots = useCallback(
-    async (from = days[dayIndex], to = days[dayIndex].add(1, 'day')) => {
+    async (
+      from = days[dayIndex],
+      to = days[dayIndex].add(1, 'day'),
+      headers?: { traceparent: string }
+    ) => {
       if (!providerId) return [];
       const { data } = await api.GET('/providers/{providerId}/slots', {
         params: {
           path: { providerId },
           query: { from: from.toISOString(), to: to.toISOString() },
         },
+        headers,
       });
       return data ?? [];
     },
@@ -117,18 +129,25 @@ export default function Book() {
     if (attempt.current?.slotId !== selected.id) {
       attempt.current = { slotId: selected.id, key: newKey() };
     }
+    // One trace per booking: its hold, confirm and reloads, and any retry.
+    const action = startAction('booking.book', attempt.current.trace);
+    attempt.current.trace ??= action.context;
+    const headers = actionHeaders(action);
     try {
       const held = await api.POST('/reservations', {
         body: { slotId: selected.id, idempotencyKey: attempt.current.key },
+        headers,
       });
+      action.set('http.response.status_code', held.response.status);
       if (!held.data) {
-        const fresh = await loadSlots();
+        const fresh = await loadSlots(undefined, undefined, headers);
         setSlots(fresh);
         let alternatives = suggestAlternatives(fresh, selected.startsAt);
         if (alternatives.length === 0) {
           const week = await loadSlots(
             days[dayIndex],
-            days[DAYS - 1].add(1, 'day')
+            days[DAYS - 1].add(1, 'day'),
+            headers
           );
           alternatives = suggestAlternatives(week, selected.startsAt);
         }
@@ -146,20 +165,23 @@ export default function Book() {
       }
       await api.POST('/reservations/{reservationId}/confirm', {
         params: { path: { reservationId: held.data.id } },
+        headers,
       });
       attempt.current = null;
       setSlotId(null);
-      setSlots(await loadSlots());
+      setSlots(await loadSlots(undefined, undefined, headers));
       setNotice({
         kind: 'ok',
         text: `Booked ${day(held.data.startsAt, zone)}, ${time(held.data.startsAt, zone)} with ${providerName}.`,
       });
-    } catch {
+    } catch (error) {
+      action.fail(error);
       setNotice({
         kind: 'error',
         text: 'The booking service cannot be reached. Try again: retrying will not book twice.',
       });
     } finally {
+      action.end();
       setBusy(false);
     }
   };

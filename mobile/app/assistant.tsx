@@ -10,27 +10,26 @@ import {
 } from 'react-native';
 import { dayjs } from '../src/time';
 import {
-  nextStep,
-  understand,
+  proposal as pickedProposal,
+  tracedTurn,
   type Action,
+  type Decision,
   type FreeSlot,
-  type Port,
   type Provider,
   type Step,
 } from '@reservation/core/assistant';
 import { api } from '../src/api';
+import { assistantPort, writeAction } from '../src/assistantApi';
+import { tracer } from '../src/tracing';
 import { useSession } from '../src/useSession';
 
 type Line = { id: number; from: 'you' | 'assistant'; text: string };
 
-const newKey = () =>
-  globalThis.crypto?.randomUUID?.() ??
-  'm-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-
 /**
- * The booking assistant, sharing its understanding and planning with the
- * web (src/assistant). It never writes on its own: each change is a
- * proposal with Confirm and Not now.
+ * The booking assistant, sharing its understanding, planning and tracing
+ * with the web (src/assistant): each turn is one trace, from the message to
+ * the write. It never writes on its own: each change is a proposal with
+ * Confirm and Not now.
  */
 export default function Assistant() {
   const { session } = useSession();
@@ -42,6 +41,8 @@ export default function Assistant() {
   const [busy, setBusy] = useState(false);
   const proposal = useRef<ComponentRef<typeof View>>(null);
   const seq = useRef(0);
+  // The open turn's trace: Confirm and Not now close it.
+  const decision = useRef<Decision | null>(null);
 
   useEffect(() => {
     if (!session) router.replace('/');
@@ -63,27 +64,7 @@ export default function Assistant() {
     if (from === 'assistant') AccessibilityInfo.announceForAccessibility(text);
   };
 
-  const port: Port = useMemo(
-    () => ({
-      providers,
-      slots: async (providerId, date) => {
-        const from = dayjs.tz(date, zone);
-        const { data } = await api.GET('/providers/{providerId}/slots', {
-          params: {
-            path: { providerId },
-            query: {
-              from: from.toISOString(),
-              to: from.add(1, 'day').toISOString(),
-            },
-          },
-        });
-        return (data ?? []) as FreeSlot[];
-      },
-      bookings: async () =>
-        ((await api.GET('/reservations')).data ?? []) as never,
-    }),
-    [providers, zone]
-  );
+  const port = useMemo(() => assistantPort(providers, zone), [providers, zone]);
 
   const send = async () => {
     const text = draft.trim();
@@ -92,14 +73,16 @@ export default function Assistant() {
     setDraft('');
     setBusy(true);
     try {
-      const now = new Date();
-      const next = await nextStep(
-        understand(text, { now, zone, providers }),
-        port,
-        { now, zone }
+      decision.current?.decline();
+      const turn = await tracedTurn(
+        tracer,
+        text,
+        { now: new Date(), zone },
+        port
       );
-      setStep(next);
-      say('assistant', next.text);
+      decision.current = turn;
+      setStep(turn.step);
+      say('assistant', turn.step.text);
     } catch {
       say(
         'assistant',
@@ -122,6 +105,8 @@ export default function Assistant() {
         '?',
       action: { type: 'book', slot, providerId },
     };
+    decision.current?.decline();
+    decision.current = pickedProposal(tracer, next.action);
     setStep(next);
     say('assistant', next.text);
   };
@@ -129,44 +114,13 @@ export default function Assistant() {
   const run = async (action: Action) => {
     setBusy(true);
     try {
-      if (action.type === 'book') {
-        const held = await api.POST('/reservations', {
-          body: { slotId: action.slot.id, idempotencyKey: newKey() },
-        });
-        const ok =
-          held.data &&
-          (held.data.status === 'confirmed' ||
-            (
-              await api.POST('/reservations/{reservationId}/confirm', {
-                params: { path: { reservationId: held.data.id } },
-              })
-            ).data);
-        say(
-          'assistant',
-          ok ? 'Done: booked.' : 'That time was just taken. Nothing was booked.'
-        );
-      } else if (action.type === 'cancel') {
-        const res = await api.POST('/reservations/{reservationId}/cancel', {
-          params: { path: { reservationId: action.booking.id } },
-        });
-        say(
-          'assistant',
-          res.data
-            ? 'Done: cancelled.'
-            : 'It could not be cancelled. Nothing changed.'
-        );
-      } else {
-        const res = await api.POST('/reservations/{reservationId}/reschedule', {
-          params: { path: { reservationId: action.booking.id } },
-          body: { slotId: action.slot.id },
-        });
-        say(
-          'assistant',
-          res.data
-            ? 'Done: moved.'
-            : 'That time was just taken. Your visit stays where it was.'
-        );
-      }
+      const open = decision.current ?? pickedProposal(tracer, action);
+      decision.current = null;
+      await open.confirm(async (traceparent) => {
+        const { outcome, text } = await writeAction(action, traceparent);
+        say('assistant', text);
+        return outcome;
+      });
     } catch {
       say(
         'assistant',
@@ -238,6 +192,8 @@ export default function Assistant() {
               variant="secondary"
               disabled={busy}
               onPress={() => {
+                decision.current?.decline();
+                decision.current = null;
                 setStep(null);
                 say('assistant', 'OK, nothing changed.');
               }}

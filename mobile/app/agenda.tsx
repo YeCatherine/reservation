@@ -13,6 +13,7 @@ import { upcoming } from '@reservation/core/booking';
 import { mondayOf, placeWeek, weekDates } from '@reservation/core/schedule';
 import { api, type Availability, type Reservation } from '../src/api';
 import { parseSavedAgenda, savedAgendaKey } from '../src/savedAgenda';
+import { actionHeaders, startAction } from '../src/tracing';
 import { useSession } from '../src/useSession';
 import { day, dayjs, time } from '../src/time';
 import { APP_VERSION } from '../src/version';
@@ -34,40 +35,43 @@ export default function Agenda() {
   const [offline, setOffline] = useState<string | null>(null);
   const isProvider = session?.user.role === 'provider';
 
-  const load = useCallback(async () => {
-    if (!session) return;
-    const key = savedAgendaKey(session.user.id);
-    try {
-      const r = await api.GET('/reservations');
-      const list = upcoming(r.data ?? [], new Date());
-      let hours: Availability[] = [];
-      if (session.user.role === 'provider') {
-        const w = await api.GET('/availability');
-        hours = w.data ?? [];
-      }
-      setBookings(list);
-      setWindows(hours);
-      setOffline(null);
-      if (r.data) {
-        const saved = {
-          savedAt: new Date().toISOString(),
-          bookings: list,
-          windows: hours,
-        };
-        await AsyncStorage.setItem(key, JSON.stringify(saved)).catch(
-          () => undefined
+  const load = useCallback(
+    async (headers?: { traceparent: string }) => {
+      if (!session) return;
+      const key = savedAgendaKey(session.user.id);
+      try {
+        const r = await api.GET('/reservations', { headers });
+        const list = upcoming(r.data ?? [], new Date());
+        let hours: Availability[] = [];
+        if (session.user.role === 'provider') {
+          const w = await api.GET('/availability', { headers });
+          hours = w.data ?? [];
+        }
+        setBookings(list);
+        setWindows(hours);
+        setOffline(null);
+        if (r.data) {
+          const saved = {
+            savedAt: new Date().toISOString(),
+            bookings: list,
+            windows: hours,
+          };
+          await AsyncStorage.setItem(key, JSON.stringify(saved)).catch(
+            () => undefined
+          );
+        }
+      } catch {
+        // No connection: show what this device saved last time, if anything.
+        const saved = parseSavedAgenda(
+          await AsyncStorage.getItem(key).catch(() => null)
         );
+        setBookings(saved ? upcoming(saved.bookings, new Date()) : []);
+        setWindows(saved?.windows ?? []);
+        setOffline(saved?.savedAt ?? 'none');
       }
-    } catch {
-      // No connection: show what this device saved last time, if anything.
-      const saved = parseSavedAgenda(
-        await AsyncStorage.getItem(key).catch(() => null)
-      );
-      setBookings(saved ? upcoming(saved.bookings, new Date()) : []);
-      setWindows(saved?.windows ?? []);
-      setOffline(saved?.savedAt ?? 'none');
-    }
-  }, [session]);
+    },
+    [session]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -84,13 +88,18 @@ export default function Agenda() {
 
   const cancel = async (r: Reservation) => {
     const when = `${day(r.startsAt, zone)}, ${time(r.startsAt, zone)}`;
+    // One trace for the cancel and the reload that shows it.
+    const action = startAction('booking.cancel');
+    const headers = actionHeaders(action);
     const { data } = await api
       .POST('/reservations/{reservationId}/cancel', {
         params: { path: { reservationId: r.id } },
+        headers,
       })
       .catch(() => ({ data: undefined }));
     setMessage(data ? `Cancelled ${when}.` : `${when} could not be cancelled.`);
-    await load();
+    await load(headers);
+    action.end();
   };
 
   // Group by local day: the week grid's placement logic, shared with the web.
