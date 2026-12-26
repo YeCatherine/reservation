@@ -11,7 +11,7 @@ changes a booking without a click on Confirm. It runs locally; nothing is deploy
   are refused, and only a click on Confirm writes.
 - **One trace per assistant turn**, from understanding the message to the database write, with the human decision as its
   own span ([Tracing](#tracing)).
-- **One product on web, iOS and Android:** the same rules package and design system on both; 270 unit and integration tests,
+- **One product on web, iOS and Android:** the same rules package and design system on both; 276 unit and integration tests,
   22 browser tests on the real API, accessibility 100 in Lighthouse.
 
 ## The problem
@@ -93,7 +93,7 @@ assertions do not depend on timing.
 | Lint (every project, zero warnings)               | `npm run lint`                            | pass                                                                                                                                           |
 | Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
 | Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
-| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 275 passed: web 58, core 73, API 125 (on a throwaway PostgreSQL), native app 16, booking contract 3                                            |
+| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 276 passed: web 58, core 73, API 125 (on a throwaway PostgreSQL), native app 17, booking contract 3                                            |
 | Project-graph and repo rules                      | `npm run check:workspace`                 | 9 passed                                                                                                                                       |
 | Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
 | Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
@@ -240,7 +240,9 @@ Demo accounts, the native app, offline use, the booking micro-frontend and the p
   Neither app shows a trace id to the person using it. Spans that end in the last two seconds before the API shuts
   down may not be exported. A `db` span names the first table after FROM, INTO, UPDATE or JOIN, which for a query
   over a CTE is the CTE's name (`db SELECT slots`). The OTLP export was tested against a local HTTP
-  server, not a real collector.
+  server, not a real collector. Hermes in Expo Go has no `crypto.getRandomValues`, so the native app's trace
+  and span ids come from `Math.random`: valid and unique enough to group a trace, but predictable (seen on the iOS
+  simulator; a build with `expo-crypto` or a real device was not checked).
 - **Lighthouse ran on the mock-API production build** with simulated mobile throttling, not against the real API. Script weight
   (299.9 KB) is close to its 310 KB budget.
 - **The web app only partly uses Forma.** It reads Forma's reservation colour roles and two colour ramps for its MUI theme; the
