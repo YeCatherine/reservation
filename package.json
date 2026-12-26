@@ -112,6 +112,25 @@
           "command": "tsc && vite build",
           "cwd": "{projectRoot}"
         },
+        "inputs": [
+          "production",
+          "^production",
+          {
+            "env": "VITE_USE_MOCK_API"
+          },
+          {
+            "env": "VITE_RESERVATION_API_URL"
+          },
+          {
+            "env": "VITE_BOOKING_REMOTE_URL"
+          },
+          {
+            "env": "VITE_BOOKING_REMOTE_TIMEOUT_MS"
+          },
+          {
+            "runtime": "cat .env .env.local .env.production .env.production.local 2>/dev/null || true"
+          }
+        ],
         "outputs": [
           "{projectRoot}/dist"
         ]

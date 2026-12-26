@@ -58,9 +58,13 @@ providers and clients.
 `scripts/typecheck-ratchet.mjs` fails if any new one appears. Lint is clean.
 
 The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
-`VITE_USE_MOCK_API=true`, which the committed `.env` sets because there is no real backend yet; Mirage is then loaded
-as a separate chunk. Building with `VITE_USE_MOCK_API=false` drops it entirely, but the app then needs a real API at
-`/api` (it currently shows its error page without one).
+`VITE_USE_MOCK_API=true`, which is the default because there is no real backend yet: `vite.config.ts` sets it when
+neither the shell nor a local `.env` does. Mirage is then loaded as a separate chunk. Building with
+`VITE_USE_MOCK_API=false` drops it entirely, but the app then needs a real API at `/api` (it currently shows its error
+page without one).
+
+`.env` is not committed and no command needs it. To change a setting locally, `cp .env.example .env` and edit it;
+`.env.example` lists every key with a one-line comment. `npm run check:workspace` fails if a `.env` file is committed.
 
 End-to-end tests live in `tests/`. They log in through the UI, freeze the browser clock to a fixed date in
 `America/Los_Angeles` (see `tests/fixtures.ts`) and write failure screenshots and traces to `test-results/`. Run

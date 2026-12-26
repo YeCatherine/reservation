@@ -94,7 +94,7 @@ assertions do not depend on timing.
 | Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
 | Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
 | Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 275 passed: web 58, core 73, API 125 (on a throwaway PostgreSQL), native app 16, booking contract 3                                            |
-| Project-graph rules                               | `npm run check:workspace`                 | 8 passed                                                                                                                                       |
+| Project-graph and repo rules                      | `npm run check:workspace`                 | 9 passed                                                                                                                                       |
 | Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
 | Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
 | Visual regression (committed baselines, 0 pixels) | `npm run test:visual`                     | 10 passed (5 views at desktop and 390 px)                                                                                                      |
@@ -211,6 +211,7 @@ confirmation sit under `assistant.write`. In the test the person "confirms" at o
 ## How to run
 
 Needs Node 24.14.1 (`nvm use`); the API tests and `bash scripts/smoke.sh` also need the PostgreSQL 16 binaries on `PATH`.
+No `.env` is needed: the defaults are those in `.env.example`; copy it to `.env` to change one locally.
 
 ```sh
 nvm use && npm ci && npm --prefix mobile ci

@@ -175,3 +175,23 @@ test('web and mobile install the same checksum-pinned Forma tarball', () => {
     'no in-repo copy of the design system'
   );
 });
+
+// Local settings live in an untracked .env; .env.example is the committed
+// template. A tracked .env would put whatever a developer typed there (an
+// API key one day) into every clone.
+test('no .env file is committed; .env.example is the template', () => {
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+  const tracked = git('ls-files', '-z')
+    .split('\0')
+    .filter((path) => /^\.env(\..+)?$/.test(posix.basename(path)))
+    .filter((path) => posix.basename(path) !== '.env.example');
+  assert.deepEqual(tracked, [], 'tracked environment files');
+  assert.ok(existsSync(join(ROOT, '.env.example')), '.env.example exists');
+  for (const path of ['.env', '.env.local', 'mobile/.env']) {
+    assert.doesNotThrow(
+      () => git('check-ignore', '-q', '--no-index', path),
+      `${path} is ignored`
+    );
+  }
+});
