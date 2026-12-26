@@ -15,10 +15,18 @@ import {
 
 declare const __DEV__: boolean | undefined;
 
+/**
+ * Spans started by startAction. A retry's root span has the first attempt as
+ * its parent, so "has no parent" alone would never log a retried action.
+ */
+const actions = new Set<string>();
+
 export const tracer = createTracer({
   service: 'reservation-mobile',
   onEnd: (span) => {
-    if (typeof __DEV__ === 'undefined' || !__DEV__ || span.parentSpanId) return;
+    const action = actions.delete(span.spanId);
+    if (typeof __DEV__ === 'undefined' || !__DEV__) return;
+    if (span.parentSpanId && !action) return;
     const trace = tracer.spans().filter((s) => s.traceId === span.traceId);
     console.debug(`trace ${span.traceId}\n${renderTree(trace)}`);
   },
@@ -28,8 +36,11 @@ export const tracer = createTracer({
  * Starts a user action's root span. A retry of the same action passes the
  * first attempt's context, so every attempt stays in one trace.
  */
-export const startAction = (name: string, retryOf?: SpanContext): Span =>
-  tracer.start(name, retryOf ? { parent: retryOf } : {});
+export function startAction(name: string, retryOf?: SpanContext): Span {
+  const span = tracer.start(name, retryOf ? { parent: retryOf } : {});
+  actions.add(span.context.spanId);
+  return span;
+}
 
 /** The header that puts a request into an action's trace. */
 export const actionHeaders = (span: Span) => ({

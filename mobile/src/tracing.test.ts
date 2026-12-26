@@ -101,6 +101,33 @@ describe('the native app traces its API calls', () => {
     ]);
   });
 
+  it('logs every finished action in development, a retry included', async () => {
+    vi.stubGlobal('__DEV__', true);
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    const { api } = await import('./api');
+    const { actionHeaders, startAction } = await import('./tracing');
+    const book = (span: ReturnType<typeof startAction>) =>
+      api.POST('/reservations', {
+        body: { slotId: 's1', idempotencyKey: 'k1' },
+        headers: actionHeaders(span),
+      });
+    const first = startAction('booking.book');
+    await book(first);
+    first.end();
+    // The retry's root span is a child of the first attempt's.
+    const retry = startAction('booking.book', first.context);
+    await book(retry);
+    retry.end();
+
+    // One tree per finished action, none per request inside it.
+    const logs = debug.mock.calls.map(([message]) => String(message));
+    debug.mockRestore();
+    expect(logs).toHaveLength(2);
+    expect(logs[1]).toContain(`trace ${first.context.traceId}`);
+    // The retry's tree shows both attempts.
+    expect(logs[1].match(/booking\.book/g)).toHaveLength(2);
+  });
+
   it('keeps one assistant turn in one trace, from its reads to the write', async () => {
     const { tracer } = await import('./tracing');
     const { assistantPort, writeAction } = await import('./assistantApi');
