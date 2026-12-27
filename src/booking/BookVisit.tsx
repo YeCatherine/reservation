@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { afterClaim } from './claimOutcome';
 import {
   Alert,
   Box,
@@ -23,7 +22,11 @@ import {
   saveSession,
   type Session,
 } from './session';
-import { suggestAlternatives, upcoming } from '@reservation/core/booking';
+import {
+  afterClaim,
+  suggestAlternatives,
+  upcoming,
+} from '@reservation/core/booking';
 import SignIn from './SignIn';
 import { clearPrivateData, recall, remember } from './offline';
 

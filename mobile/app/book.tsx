@@ -12,6 +12,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { suggestAlternatives } from '@reservation/core/booking';
 import type { SpanContext } from '@reservation/core/trace';
 import { api, type Slot, type User } from '../src/api';
+import { bookSlot } from '../src/bookSlot';
 import { actionHeaders, startAction } from '../src/tracing';
 import { useSession } from '../src/useSession';
 import { day, dayjs, time, zoneName } from '../src/time';
@@ -134,12 +135,22 @@ export default function Book() {
     attempt.current.trace ??= action.context;
     const headers = actionHeaders(action);
     try {
-      const held = await api.POST('/reservations', {
-        body: { slotId: selected.id, idempotencyKey: attempt.current.key },
-        headers,
-      });
-      action.set('http.response.status_code', held.response.status);
-      if (!held.data) {
+      const result = await bookSlot(
+        api,
+        { slotId: selected.id, idempotencyKey: attempt.current.key },
+        headers
+      );
+      action.set('booking.outcome', result.kind);
+      if (result.kind === 'unconfirmed') {
+        // The attempt and the selection stay, so pressing again confirms it.
+        action.fail();
+        setNotice({
+          kind: 'error',
+          text: 'The time is held for you but not booked yet. Try again: retrying will not book twice.',
+        });
+        return;
+      }
+      if (result.kind !== 'booked') {
         const fresh = await loadSlots(undefined, undefined, headers);
         setSlots(fresh);
         let alternatives = suggestAlternatives(fresh, selected.startsAt);
@@ -156,23 +167,21 @@ export default function Book() {
         setNotice({
           kind: 'error',
           text:
-            held.response.status === 409
-              ? `${time(selected.startsAt, zone)} was just taken by someone else.`
-              : 'That time could not be booked.',
+            result.kind === 'gone'
+              ? `${time(selected.startsAt, zone)} is no longer held for you. Choose a time again.`
+              : result.status === 409
+                ? `${time(selected.startsAt, zone)} was just taken by someone else.`
+                : 'That time could not be booked.',
           alternatives,
         });
         return;
       }
-      await api.POST('/reservations/{reservationId}/confirm', {
-        params: { path: { reservationId: held.data.id } },
-        headers,
-      });
       attempt.current = null;
       setSlotId(null);
       setSlots(await loadSlots(undefined, undefined, headers));
       setNotice({
         kind: 'ok',
-        text: `Booked ${day(held.data.startsAt, zone)}, ${time(held.data.startsAt, zone)} with ${providerName}.`,
+        text: `Booked ${day(result.reservation.startsAt, zone)}, ${time(result.reservation.startsAt, zone)} with ${providerName}.`,
       });
     } catch (error) {
       action.fail(error);

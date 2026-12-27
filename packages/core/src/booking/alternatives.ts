@@ -1,3 +1,5 @@
+export { afterClaim, type NextStep } from './claimOutcome';
+
 /** The slot fields the suggestions need. */
 export type SlotLike = { id: string; startsAt: string; status: string };
 
