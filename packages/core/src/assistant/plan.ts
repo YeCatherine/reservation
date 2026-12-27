@@ -32,8 +32,14 @@ export type Action =
   | { type: 'cancel'; booking: Booking }
   | { type: 'move'; booking: Booking; slot: FreeSlot };
 
+/** What picking an offered time does: a new booking, or a move of this one. */
+export type Choice =
+  | { type: 'book'; providerId: string }
+  | { type: 'move'; booking: Booking };
+
 export type Step =
-  | { kind: 'say'; text: string; options?: FreeSlot[] }
+  | { kind: 'say'; text: string; options?: undefined }
+  | { kind: 'say'; text: string; options: FreeSlot[]; choice: Choice }
   | { kind: 'confirm'; text: string; action: Action };
 
 export type Port = {
@@ -88,6 +94,46 @@ export function refusalReason(
 export const HELP =
   'I can book a visit, move or cancel one of yours, or list your bookings. ' +
   'Say for example "book Provider A tomorrow at 10am". I always ask before changing anything.';
+
+type Names = { providers: Provider[]; zone: string };
+
+/** The proposal for one time: what the request asked for, never another write. */
+function propose(
+  choice: Choice,
+  slot: FreeSlot,
+  { providers, zone }: Names
+): Extract<Step, { kind: 'confirm' }> {
+  const when = (iso: string) =>
+    dayjs(iso).tz(zone).format('dddd D MMMM, HH:mm');
+  if (choice.type === 'move')
+    return {
+      kind: 'confirm',
+      text:
+        'Move your visit from ' +
+        when(choice.booking.startsAt) +
+        ' to ' +
+        when(slot.startsAt) +
+        '?',
+      action: { type: 'move', booking: choice.booking, slot },
+    };
+  const name =
+    providers.find((p) => p.id === choice.providerId)?.displayName ??
+    'the provider';
+  return {
+    kind: 'confirm',
+    text: 'Book ' + when(slot.startsAt) + ' with ' + name + '?',
+    action: { type: 'book', slot, providerId: choice.providerId },
+  };
+}
+
+/** The proposal after the client picks one of the times a step offered. */
+export function pickOption(
+  step: Extract<Step, { options: FreeSlot[] }>,
+  slot: FreeSlot,
+  names: Names
+) {
+  return propose(step.choice, slot, names);
+}
 
 const PART: Record<string, [number, number]> = {
   morning: [0, 12 * 60],
@@ -190,7 +236,7 @@ export async function nextStep(
     return { exact: undefined, near: within.slice(0, 3) };
   };
 
-  const offer = (near: FreeSlot[], date: string) =>
+  const offer = (near: FreeSlot[], date: string, choice: Choice): Step =>
     near.length
       ? {
           kind: 'say' as const,
@@ -202,6 +248,7 @@ export async function nextStep(
             near.map((s) => clock(s.startsAt)).join(', ') +
             '. Which one?',
           options: near,
+          choice,
         }
       : {
           kind: 'say' as const,
@@ -222,13 +269,9 @@ export async function nextStep(
       };
     if (!u.date) return { kind: 'say', text: 'Which day would suit you?' };
     const { exact, near } = await choose(providerId, u.date);
-    if (!exact) return offer(near, u.date);
-    return {
-      kind: 'confirm',
-      text:
-        'Book ' + when(exact.startsAt) + ' with ' + nameOf(providerId) + '?',
-      action: { type: 'book', slot: exact, providerId },
-    };
+    const choice: Choice = { type: 'book', providerId };
+    if (!exact) return offer(near, u.date, choice);
+    return propose(choice, exact, { providers: port.providers, zone });
   }
 
   // move and cancel act on one of the client's own bookings.
@@ -278,15 +321,7 @@ export async function nextStep(
         '?',
     };
   const { exact, near } = await choose(booking.providerId, u.date);
-  if (!exact) return offer(near, u.date);
-  return {
-    kind: 'confirm',
-    text:
-      'Move your visit from ' +
-      when(booking.startsAt) +
-      ' to ' +
-      when(exact.startsAt) +
-      '?',
-    action: { type: 'move', booking, slot: exact },
-  };
+  const choice: Choice = { type: 'move', booking };
+  if (!exact) return offer(near, u.date, choice);
+  return propose(choice, exact, { providers: port.providers, zone });
 }

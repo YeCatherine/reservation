@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MIN_CONFIDENCE,
   nextStep,
+  pickOption,
   refusalReason,
   type Booking,
   type FreeSlot,
@@ -107,6 +108,32 @@ describe('assistant next step', () => {
     expect(step).toMatchObject({
       kind: 'confirm',
       action: { type: 'move', booking: { id: 'r1' }, slot: { id: 's2' } },
+    });
+  });
+
+  it('moves the booking, never adds one, when an offered time is picked', async () => {
+    const step = await ask('move my booking to tomorrow at 10am');
+    if (step.kind !== 'say' || !step.options) throw new Error('no options');
+    expect(
+      pickOption(step, step.options[1], { providers, zone: ZONE })
+    ).toEqual({
+      kind: 'confirm',
+      text: 'Move your visit from Friday 12 June, 10:00 to Thursday 11 June, 10:30?',
+      action: { type: 'move', booking: booked, slot: step.options[1] },
+    });
+  });
+
+  it('books with the provider that was asked for when an offered time is picked', async () => {
+    const free = { ...thursday[1], id: 'b1' };
+    const step = await ask('book Provider B tomorrow at 10am', {
+      ...port(),
+      slots: async (id) => (id === 'p2' ? [free] : []),
+    });
+    if (step.kind !== 'say' || !step.options) throw new Error('no options');
+    expect(pickOption(step, free, { providers, zone: ZONE })).toEqual({
+      kind: 'confirm',
+      text: 'Book Thursday 11 June, 10:15 with Provider B?',
+      action: { type: 'book', slot: free, providerId: 'p2' },
     });
   });
 

@@ -20,6 +20,7 @@ import {
 } from '../booking/session';
 import SignIn from '../booking/SignIn';
 import {
+  pickOption,
   proposal as pickedProposal,
   tracedTurn,
   type Action,
@@ -134,17 +135,8 @@ export default function Assistant() {
   };
 
   const pick = (slot: FreeSlot) => {
-    const providerId =
-      providers.find((p) => step?.text.includes(p.displayName))?.id ??
-      providers[0]?.id;
-    const next: Step = {
-      kind: 'confirm',
-      text:
-        'Book ' +
-        dayjs(slot.startsAt).tz(zone).format('dddd D MMMM, HH:mm') +
-        '?',
-      action: { type: 'book', slot, providerId },
-    };
+    if (!step || !('choice' in step)) return;
+    const next = pickOption(step, slot, { providers, zone });
     decision.current?.decline();
     decision.current = pickedProposal(tracer, next.action);
     setStep(next);

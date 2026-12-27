@@ -100,3 +100,47 @@ test('the assistant offers free times and refuses risky or unrelated requests', 
   ).toHaveCount(0);
   expect(await bookingsOn(request, iso)).toHaveLength(0);
 });
+
+test('picking an offered time for a move moves the visit, not a second booking', async ({
+  page,
+  request,
+}) => {
+  await publish(request, 10, '10:00', '11:00');
+  const iso = laDay(10).format('YYYY-MM-DD');
+  await page.goto('/assistant');
+  await page.getByRole('button', { name: 'Continue as Client One' }).click();
+  const log = page.getByRole('log', { name: 'Conversation' });
+  const message = page.getByRole('textbox', { name: 'Message' });
+  const proposal = page.getByRole('region', { name: 'Proposed change' });
+
+  await message.fill(`Book Provider A on ${iso} at 10:00`);
+  await message.press('Enter');
+  await proposal.getByRole('button', { name: 'Confirm' }).click();
+  await expect(log).toContainText('Done: booked.');
+  const [before] = await bookingsOn(request, iso);
+
+  // 10:00 is this client's own booking now, so other times are offered.
+  await message.fill(`Move my visit with Provider A to ${iso} at 10:00`);
+  await message.press('Enter');
+  await page
+    .getByRole('group', { name: 'Free times' })
+    .getByRole('button', { name: '10:30' })
+    .click();
+  await expect(proposal).toContainText('Move your visit from');
+  await proposal.getByRole('button', { name: 'Confirm' }).click();
+  await expect(log).toContainText('Done: moved.');
+
+  const after = await bookingsOn(request, iso);
+  expect(after).toHaveLength(1);
+  expect(Date.parse(after[0].startsAt) - Date.parse(before.startsAt)).toBe(
+    30 * 60_000
+  );
+
+  // The tests share one database: leave Client One's list as it was.
+  await message.fill(`cancel my visit on ${iso}`);
+  await message.press('Enter');
+  await expect(proposal).toContainText('Cancel your visit on');
+  await proposal.getByRole('button', { name: 'Confirm' }).click();
+  await expect(log).toContainText('Done: cancelled.');
+  expect(await bookingsOn(request, iso)).toHaveLength(0);
+});
