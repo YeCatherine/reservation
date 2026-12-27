@@ -82,8 +82,9 @@ export async function claimSlot(
 
   await db.query('BEGIN');
   try {
+    // FOR SHARE: the slot cannot be withdrawn until this claim commits.
     const slot = await db.query<{ startsAt: Date }>(
-      'SELECT starts_at AS "startsAt" FROM slots WHERE id = $1 AND withdrawn_at IS NULL',
+      'SELECT starts_at AS "startsAt" FROM slots WHERE id = $1 AND withdrawn_at IS NULL FOR SHARE',
       [slotId]
     );
     if (slot.rowCount === 0) {

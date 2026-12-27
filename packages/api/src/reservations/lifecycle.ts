@@ -175,6 +175,9 @@ export function rescheduleReservation(
   { now = new Date() }: { now?: Date } = {}
 ): Promise<RescheduleResult> {
   return inTransaction(db, async () => {
+    // The new slot cannot be withdrawn until this move commits. Locked before
+    // the reservation, the order a withdrawal uses, so the two cannot deadlock.
+    await db.query('SELECT 1 FROM slots WHERE id = $1 FOR SHARE', [toSlotId]);
     const own = await lockOwn(db, reservationId, clientId);
     if (!own) return { outcome: 'not-found' };
     if (own.status !== 'confirmed') return { outcome: 'not-confirmed' };

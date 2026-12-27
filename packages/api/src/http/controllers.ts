@@ -568,7 +568,13 @@ export class AvailabilityController {
         [availabilityId, providerId]
       );
       if (window.rowCount === 0) throw new NotFoundException('No such window');
-      // Lock its reservations: a claim racing this withdrawal waits, then sees the window gone.
+      // Lock its slots first. A claim or move that already has one commits
+      // before this goes on, and is seen below; a later one waits for this
+      // withdrawal and finds the slot gone.
+      await db.query(
+        'SELECT id FROM slots WHERE availability_id = $1 ORDER BY id FOR UPDATE',
+        [availabilityId]
+      );
       const held = await db.query<{ live: boolean }>(
         `SELECT (r.status = 'confirmed' OR (r.status = 'held' AND r.hold_expires_at > $2)) AS live
            FROM reservations r JOIN slots s ON s.id = r.slot_id
