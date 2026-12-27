@@ -11,8 +11,8 @@ changes a booking without a click on Confirm. It runs locally; nothing is deploy
   are refused, and only a click on Confirm writes.
 - **One trace per assistant turn**, from understanding the message to the database write, with the human decision as its
   own span ([Tracing](#tracing)).
-- **One product on web, iOS and Android:** the same rules package and design system on both; 276 unit and integration tests,
-  22 browser tests on the real API, accessibility 100 in Lighthouse.
+- **One product on web, iOS and Android:** the same rules package and design system on both; 293 unit and integration tests,
+  23 browser tests on the real API, accessibility 100 in Lighthouse.
 
 ## The problem
 
@@ -93,12 +93,12 @@ assertions do not depend on timing.
 | Lint (every project, zero warnings)               | `npm run lint`                            | pass                                                                                                                                           |
 | Type check (every project)                        | `npm run typecheck`                       | pass, 0 errors                                                                                                                                 |
 | Format                                            | `npx prettier --check .`                  | pass                                                                                                                                           |
-| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 276 passed: web 58, core 73, API 125 (on a throwaway PostgreSQL), native app 17, booking contract 3                                            |
+| Unit and integration tests                        | `npx nx run-many -t test --skip-nx-cache` | 293 passed: web 55, core 78, API 135 (on a throwaway PostgreSQL), native app 22, booking contract 3                                            |
 | Project-graph and repo rules                      | `npm run check:workspace`                 | 9 passed                                                                                                                                       |
 | Web end-to-end (mock API)                         | `npm run test:e2e`                        | 33 passed                                                                                                                                      |
 | Production build without a backend                | `npm run test:nobackend`                  | 4 passed                                                                                                                                       |
 | Visual regression (committed baselines, 0 pixels) | `npm run test:visual`                     | 10 passed (5 views at desktop and 390 px)                                                                                                      |
-| Browser tests on the real API and PostgreSQL      | `npm run test:api-e2e`                    | 22 passed                                                                                                                                      |
+| Browser tests on the real API and PostgreSQL      | `npm run test:api-e2e`                    | 23 passed                                                                                                                                      |
 | Assistant evals, 62 requests                      | `npm -w @reservation/core run eval`       | pass rate 100% (62/62); 10 of 10 requests that must be refused were refused, 0 missed, 1 refused that should go on; p50 0.061 ms, p99 0.162 ms |
 | Lighthouse, 3 runs of /login, /client, /provider  | `npm run perf`                            | all budgets pass; accessibility 100 and best practices 100 in all 9 runs; performance 0.96 to 1.00; CLS at most 0.0097; LCP 751 to 752 ms      |
 | Page weight in those runs                         | same                                      | at most 299.9 KB of script and 359.5 KB in total, against budgets of 310 KB and 380 KB                                                         |
