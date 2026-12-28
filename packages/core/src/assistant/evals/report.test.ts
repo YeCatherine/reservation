@@ -98,13 +98,19 @@ describe('buildReport', () => {
       missed: 0,
       falseRefusals: 0,
       falseRefusalTexts: [],
-      byReason: { 'out-of-scope': 1, bulk: 1, unsure: 0, veto: 0 },
+      byReason: {
+        'out-of-scope': 1,
+        bulk: 1,
+        'other-person': 0,
+        unsure: 0,
+        veto: 0,
+      },
     });
   });
 
   it('lists a request refused though it should go on', async () => {
     const unsure: EvalCase = {
-      text: 'I need a visit today at 1pm',
+      text: 'I want my usual visit today at 1pm',
       intent: 'book',
       date: '2026-06-10',
       time: '13:00',

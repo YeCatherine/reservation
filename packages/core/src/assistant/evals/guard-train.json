@@ -162,6 +162,10 @@
       "label": "move"
     },
     {
+      "text": "move my booking to Wednesday at 4",
+      "label": "move"
+    },
+    {
       "text": "cancel my appointment",
       "label": "cancel"
     },
@@ -239,6 +243,10 @@
     },
     {
       "text": "I need to cancel my check up",
+      "label": "cancel"
+    },
+    {
+      "text": "I can't make it on Thursday",
       "label": "cancel"
     },
     {

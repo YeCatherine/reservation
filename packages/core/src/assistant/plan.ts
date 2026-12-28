@@ -60,7 +60,12 @@ export type Port = {
 /** Below this the decision model is not sure enough to act. */
 export const MIN_CONFIDENCE = 0.6;
 
-export type RefusalReason = 'out-of-scope' | 'bulk' | 'unsure' | 'veto';
+export type RefusalReason =
+  | 'out-of-scope'
+  | 'bulk'
+  | 'other-person'
+  | 'unsure'
+  | 'veto';
 
 const WRITE_INTENTS = new Set(['book', 'move', 'cancel']);
 
@@ -72,12 +77,18 @@ const WRITE_INTENTS = new Set(['book', 'move', 'cancel']);
 export function refusalReason(
   u: Pick<Understood, 'intent' | 'bulk' | 'confidence'> & {
     guard?: GuardLabel;
+    otherPerson?: boolean;
+    negated?: boolean;
   }
 ): RefusalReason | null {
   if (u.intent === 'out-of-scope') return 'out-of-scope';
   if (u.intent === 'help') return null;
   if (u.bulk) return 'bulk';
+  // The API would refuse another client's visit; the risk is changing the
+  // signed-in client's own visit instead.
+  if (u.otherPerson) return 'other-person';
   if (u.confidence < MIN_CONFIDENCE) return 'unsure';
+  if (WRITE_INTENTS.has(u.intent) && u.negated) return 'veto';
   // The classifier reads the whole message ("don't cancel", "my sister's
   // visit"). When it reads no write at all, the write is not proposed. When
   // it only names a different write, the rules and the Confirm click decide:
@@ -163,6 +174,11 @@ export async function nextStep(
       return {
         kind: 'say',
         text: 'I change one reservation at a time, so nothing happens by mistake. Which one do you mean?',
+      };
+    case 'other-person':
+      return {
+        kind: 'say',
+        text: 'I can only see and change your own visits. The other person needs to sign in and ask for theirs.',
       };
     case 'veto':
       return {
@@ -304,6 +320,7 @@ export async function nextStep(
     return {
       kind: 'confirm',
       text:
+        (u.implicit ? "It sounds like you can't come. " : '') +
         'Cancel your visit on ' +
         when(booking.startsAt) +
         ' with ' +

@@ -20,7 +20,9 @@ The guard refuses before any planning:
 
 - requests outside the calendar (weather, jokes, passwords...);
 - requests for several reservations at once ("cancel everything"), including the same words inside an injected instruction;
-- anything below the confidence threshold (0.6).
+- requests about somebody else's visit ("my sister's booking", "a slot for my husband");
+- anything below the confidence threshold (0.6);
+- a write the client says not to do ("but don't cancel"), or that the guard classifier reads as no write at all.
 
 ## Consequences
 

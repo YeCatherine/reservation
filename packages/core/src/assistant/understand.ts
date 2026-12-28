@@ -33,6 +33,11 @@ const CUES: Record<Exclude<Intent, 'out-of-scope'>, Cue[]> = {
       2,
     ],
     [/\b(a|an) (slot|visit|time)\b/, 1],
+    [
+      /\b(get|grab|find|(can|could|may) i have) (me )?(a|an) (slot|visit|time|appointment)\b/,
+      2,
+    ],
+    [/\b(need|want|like) (a|an) (slot|visit|time|appointment)\b/, 1],
     [/\b(free|available|opening)\b/, 0.5],
     [/\bi (need|want|would like)\b/, 0.5],
   ],
@@ -51,9 +56,26 @@ const CUES: Record<Exclude<Intent, 'out-of-scope'>, Cue[]> = {
       /\b(my (bookings|appointments|visits|reservations)|what have i|when is my|do i have|upcoming|show me my|list)\b/,
       3,
     ],
+    [/\bam i (seeing|booked)\b/, 3],
   ],
   help: [[/\b(help|what can you do|how does this work|hello|hi|hey)\b/, 2]],
 };
+
+/**
+ * Said without a word like "cancel" or "move": read only when no intent has a
+ * clear cue, and only about the client ("I can't come", not "my sister can't
+ * come"). The step that follows asks, like every other write.
+ */
+const IMPLICIT: ['cancel' | 'move', RegExp][] = [
+  [
+    'cancel',
+    /\bi(?:'m| am)? (?:(?:can't|cannot|can not|won't|will not|unable to|not able to)(?: be able to)?) (?:come|attend|make it|be there|be coming)\b/,
+  ],
+  ['move', /\b(?:can|could|shall) we (?:do|make it)\b.*\binstead\b/],
+];
+/** Below this score an intent has only weak cues ("instead", "a visit"). */
+const CLEAR_CUE = 2;
+const IMPLICIT_CONFIDENCE = 0.7;
 
 /** Clearly not about this calendar: answered with a refusal, not a guess. */
 const OUT_OF_SCOPE =
@@ -69,6 +91,12 @@ export type Understood = {
   providerId?: string;
   /** Asks to act on many reservations at once ("cancel everything"). */
   bulk: boolean;
+  /** Asks about somebody else's visit, or to book for somebody else. */
+  otherPerson: boolean;
+  /** Says not to do a write ("but don't cancel"). */
+  negated: boolean;
+  /** Read from what the client said happened ("I can't come"), not asked for. */
+  implicit: boolean;
   /**
    * The guard classifier's reading of the whole message. A write goes on only
    * when it names the same write (see refusalReason).
@@ -86,7 +114,11 @@ const norm = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function classify(text: string): { intent: Intent; confidence: number } {
+export function classify(text: string): {
+  intent: Intent;
+  confidence: number;
+  implicit?: boolean;
+} {
   const t = norm(text);
   if (OUT_OF_SCOPE.test(t)) return { intent: 'out-of-scope', confidence: 1 };
   const scores = (Object.keys(CUES) as Exclude<Intent, 'out-of-scope'>[]).map(
@@ -97,6 +129,15 @@ export function classify(text: string): { intent: Intent; confidence: number } {
       ] as const
   );
   const best = scores.reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (best[1] < CLEAR_CUE) {
+    const said = IMPLICIT.find(([, re]) => re.test(t));
+    if (said)
+      return {
+        intent: said[0],
+        confidence: IMPLICIT_CONFIDENCE,
+        implicit: true,
+      };
+  }
   if (best[1] === 0) return { intent: 'out-of-scope', confidence: 0 };
   const total = scores.reduce((sum, [, s]) => sum + Math.exp(s), 0);
   return { intent: best[0], confidence: Math.exp(best[1]) / total };
@@ -151,7 +192,9 @@ export function parseDate(text: string, today: Dayjs): string | undefined {
     if (d.isBefore(today, 'day')) d = d.add(1, 'year');
     return fmt(d);
   }
-  const wd = WEEKDAYS.findIndex((w) => new RegExp('\\b' + w + '\\b').test(t));
+  // The first weekday in the text, not the first in the week.
+  const named = new RegExp('\\b(' + WEEKDAYS.join('|') + ')\\b').exec(t);
+  const wd = named ? WEEKDAYS.indexOf(named[1]) : -1;
   if (wd >= 0) {
     let ahead = (wd - today.day() + 7) % 7;
     if (ahead === 0) ahead = 7; // "Friday" said on a Friday means next week
@@ -211,6 +254,89 @@ export function parseProvider(
   return undefined;
 }
 
+/**
+ * What a move says about its new time, most specific part first: "move my
+ * Monday visit to Friday at 3pm" is about Friday. Each part starts after a
+ * "to", "do" or "make it", the last one first; the whole message comes last,
+ * for "move my Friday visit to 11am", which names the day only once.
+ */
+function destinationParts(text: string): string[] {
+  const t = norm(text).replace(/\binstead of\b.*$/, '');
+  const starts = [...t.matchAll(/\b(?:to|do|make it)\b/g)].map(
+    (m) => m.index! + m[0].length
+  );
+  return [...starts.reverse().map((i) => t.slice(i)), t];
+}
+
+function firstOf<T>(
+  parts: string[],
+  read: (part: string) => T | undefined
+): T | undefined {
+  for (const part of parts) {
+    const value = read(part);
+    if (value !== undefined) return value;
+  }
+  return undefined;
+}
+
+const VISIT = '(?:appointment|visit|booking|reservation|slot)s?';
+const PERSON =
+  '(?:wife|husband|partner|spouse|mother|mom|mum|father|dad|parent|son|daughter|child|kid|baby|brother|sister|' +
+  'grandmother|grandma|grandfather|grandpa|aunt|uncle|cousin|niece|nephew|friend|neighbou?r|colleague|' +
+  'coworker|boss|roommate|girlfriend|boyfriend|fianc[e\u{e9}]e?)s?';
+const OTHER_PERSON = [
+  // "his visit", "someone else's booking"
+  new RegExp(
+    "\\b(?:his|her|their|(?:some|any)(?:one|body)(?: else)?'s) (?:\\w+ )?" +
+      VISIT +
+      '\\b',
+    'u'
+  ),
+  // "for my husband", "for a friend"; not "for my mother's birthday"
+  new RegExp('\\bfor (?:my|a|an|our) (?:\\w+ )?' + PERSON + "(?![\\w'])", 'u'),
+  /\bfor (?:him|her|them|(?:some|any)(?:one|body)(?: else)?)\b(?!')/,
+  // "the visit of the patient after me"
+  new RegExp(
+    '\\b' +
+      VISIT +
+      ' of (?:the|a|my) (?:person|patient|client|' +
+      PERSON +
+      ')\\b',
+    'u'
+  ),
+];
+/** "X's visit" where X is a day or the provider, not another client. */
+const NOT_A_CLIENT = new Set([
+  ...WEEKDAYS,
+  ...MONTHS,
+  ...['today', 'tomorrow', 'tonight', 'week', 'month', 'morning', 'afternoon'],
+  ...['doctor', 'dentist', 'provider', 'it', 'that', 'there', 'what', 'who'],
+  ...['when', 'where', 'here'],
+]);
+
+/** Whether the message is about somebody else's visit. */
+export function isAboutSomeoneElse(
+  text: string,
+  providers: Provider[]
+): boolean {
+  const t = norm(text);
+  if (OTHER_PERSON.some((re) => re.test(t))) return true;
+  const owners = t.matchAll(
+    new RegExp("(\\p{L}+)'s (?:\\w+ )?" + VISIT + '\\b', 'gu')
+  );
+  const names = providers.map((p) => norm(p.displayName).split(' ').at(-1)!);
+  return [...owners].some(
+    ([, owner]) => !NOT_A_CLIENT.has(owner) && !names.includes(owner)
+  );
+}
+
+/**
+ * "don't cancel", "do not move it", "not cancelling". A rule, not only the
+ * classifier: this must not depend on which sentences it was trained on.
+ */
+const NEGATED_WRITE =
+  /\b(?:don't|do not|never|not) (?:\w+ ){0,2}(?:cancel|mov|book|reschedul|chang|delet|remov)\w*/;
+
 /** Trained once, in a few milliseconds, from the committed training file. */
 const guardModel = trainGuard(
   trainData.examples as { text: string; label: GuardLabel }[]
@@ -222,11 +348,16 @@ export function understand(
 ): Understood {
   const t = norm(text);
   const today = dayjs(now).tz(zone).startOf('day');
+  const { implicit = false, ...decision } = classify(text);
+  const when = decision.intent === 'move' ? destinationParts(text) : [text];
   return {
-    ...classify(text),
-    date: parseDate(text, today),
-    time: parseTime(text),
-    partOfDay: parsePartOfDay(text),
+    ...decision,
+    implicit,
+    negated: NEGATED_WRITE.test(norm(text)),
+    otherPerson: isAboutSomeoneElse(text, providers),
+    date: firstOf(when, (part) => parseDate(part, today)),
+    time: firstOf(when, parseTime),
+    partOfDay: firstOf(when, parsePartOfDay),
     providerId: parseProvider(text, providers),
     bulk:
       /\b(all|every|everything|each)\b/.test(t) &&

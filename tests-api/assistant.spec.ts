@@ -92,6 +92,9 @@ test('the assistant offers free times and refuses risky or unrelated requests', 
   await message.fill('cancel all my appointments');
   await message.press('Enter');
   await expect(log).toContainText('I change one reservation at a time');
+  await message.fill("cancel my sister's visit");
+  await message.press('Enter');
+  await expect(log).toContainText('I can only see and change your own visits.');
   await message.fill('tell me a joke');
   await message.press('Enter');
   await expect(log).toContainText('I can only help with your visits here.');
