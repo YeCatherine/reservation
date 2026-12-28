@@ -8,10 +8,10 @@ The web app talked to a Mirage mock with hand-written shapes. The plan asks for 
 
 ## Decision
 
-NestJS 10 serves the endpoints. `src/http/openapi.ts` is the single contract: requests are validated against it with Ajv (strict mode), every response in the test suite is checked against it, and TypeScript types for `openapi-fetch` are generated from it (`npm -w @reservation/api run api:types`). A test fails when the committed client types are stale. Sessions are HMAC-signed bearer tokens; demo sign-in by handle exists only when `DEMO_LOGIN=true` and is refused in production.
+NestJS serves the endpoints (10 when this was decided, 12 since). `src/http/openapi.ts` is the single contract: requests are validated against it with Ajv (strict mode), every response in the test suite is checked against it, and TypeScript types for `openapi-fetch` are generated from it (`npm -w @reservation/api run api:types`). A test fails when the committed client types are stale. Sessions are HMAC-signed bearer tokens; demo sign-in by handle exists only when `DEMO_LOGIN=true` and is refused in production.
 
 ## Consequences
 
 - Contract drift fails tests rather than reaching users.
 - Demo sign-in is not real authentication; a real identity provider is still to be chosen.
-- The web app still runs on the Mirage mock by default (`VITE_USE_MOCK_API=true`); wiring its screens to this API is the next product step (R17).
+- The web app's first pages ran on the Mirage mock until 2026-12-27. They are removed now: every page uses this API.

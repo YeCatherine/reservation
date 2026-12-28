@@ -30,14 +30,15 @@ module.exports = {
         'categories:accessibility': ['error', { minScore: 1 }],
         'categories:best-practices': ['error', { minScore: 1 }],
         'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
-        // Measured 295 KB of script and 355 KB in total (transfer) per page.
+        // Measured 164 KB of script and 216 KB in total (transfer) per page.
         'resource-summary:script:size': [
           'error',
-          { maxNumericValue: 310 * 1024 },
+          { maxNumericValue: 180 * 1024 },
         ],
-        'total-byte-weight': ['error', { maxNumericValue: 380 * 1024 }],
+        'total-byte-weight': ['error', { maxNumericValue: 235 * 1024 }],
         // Timing-based: simulated throttling still varies with machine load,
-        // so these warn instead of failing. Measured 0.97-1.00 and 751-754 ms.
+        // so these warn instead of failing. Measured 1.00 in 8 of 9 runs
+        // (0.72 in one, a blocking-time spike) and 752-755 ms.
         'categories:performance': ['warn', { minScore: 0.9 }],
         'largest-contentful-paint': ['warn', { maxNumericValue: 2500 }],
       },

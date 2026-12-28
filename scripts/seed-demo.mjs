@@ -33,12 +33,14 @@ async function ready() {
 await ready();
 for (const handle of ['provider1', 'provider2']) {
   const { token, user } = await post('/auth/demo-login', { handle });
-  for (let ahead = 1, added = 0; added < WEEKDAYS; ahead++) {
+  for (let ahead = 0, added = 0; added < WEEKDAYS; ahead++) {
     const day = new Date();
     day.setUTCDate(day.getUTCDate() + ahead);
     if ([0, 6].includes(day.getUTCDay())) continue;
-    // 17:00-21:00 UTC: morning in Los Angeles, midday in New York.
+    // 17:00-21:00 UTC: morning in Los Angeles, midday in New York. Starts from
+    // today: in an American evening the UTC date is already tomorrow's.
     day.setUTCHours(17, 0, 0, 0);
+    if (day.getTime() <= Date.now()) continue;
     const end = new Date(day.getTime() + 4 * 3_600_000);
     await post(
       '/availability',

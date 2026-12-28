@@ -37,117 +37,51 @@ providers and clients.
 
 ### Commands
 
-| Task                         | Command                             | Notes                                                                                                                                                                                              |
-| ---------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install                      | `npm ci`                            | Clean install from the lockfile; the native app: `npm --prefix mobile ci`                                                                                                                          |
-| Dev server (with Mirage API) | `npm run dev`                       | Vite on <http://localhost:5173>; `-- --port <n>` to change                                                                                                                                         |
-| Build                        | `npm run build`                     | Nx: web app (`tsc` then `vite build` into `dist/`), booking remote; `npm run build:web` for the web app alone                                                                                      |
-| Preview production build     | `npm run preview`                   | Serves `dist/`                                                                                                                                                                                     |
-| Lint                         | `npm run lint`                      | Nx: ESLint in every project, zero warnings allowed                                                                                                                                                 |
-| Format                       | `npm run format`                    | Prettier (write); staged `*.ts(x)` are formatted on commit                                                                                                                                         |
-| Tests                        | `npm test`                          | Nx: every project's unit tests (the API's need PostgreSQL), then the project-graph rules                                                                                                           |
-| Type check                   | `npm run typecheck`                 | Nx: `tsc` in every project, the web app through `scripts/typecheck-ratchet.mjs`                                                                                                                    |
-| End-to-end tests             | `npm run test:e2e`                  | Playwright; starts Vite on port 5101 (`E2E_PORT` to change)                                                                                                                                        |
-| Unit tests (app)             | `npm run test:unit`                 | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles`                                                                                                                                        |
-| Storybook                    | `npm run storybook`                 | <http://localhost:6006>                                                                                                                                                                            |
-| Static Storybook             | `npm run build-storybook`           | Output in `storybook-static/`                                                                                                                                                                      |
-| Lighthouse budgets           | `npm run perf`                      | Mock-API production build, 3 runs of /login, /client, /provider: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 310 KB, total ≤ 380 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
-| Assistant eval report        | `npm -w @reservation/core run eval` | Pass rate, refusals and p50/p99 latency of the 62 assistant cases, written to `packages/core/src/assistant/evals/results/report.json`                                                              |
+| Task                     | Command                             | Notes                                                                                                                                                                                                   |
+| ------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install                  | `npm ci`                            | Clean install from the lockfile; the native app: `npm --prefix mobile ci`                                                                                                                               |
+| Dev server               | `npm run dev`                       | Vite on <http://localhost:5173>; `-- --port <n>` to change. Needs the API                                                                                                                               |
+| API for the dev server   | `npm run dev:api`                   | API on :5106 with a throwaway PostgreSQL, the demo accounts and bookable times on the next ten weekdays                                                                                                 |
+| Build                    | `npm run build`                     | Nx: web app (`tsc` then `vite build` into `dist/`), booking remote; `npm run build:web` for the web app alone                                                                                           |
+| Preview production build | `npm run preview`                   | Serves `dist/`                                                                                                                                                                                          |
+| Lint                     | `npm run lint`                      | Nx: ESLint in every project, zero warnings allowed                                                                                                                                                      |
+| Format                   | `npm run format`                    | Prettier (write); staged `*.ts(x)` are formatted on commit                                                                                                                                              |
+| Tests                    | `npm test`                          | Nx: every project's unit tests (the API's need PostgreSQL), then the project-graph rules                                                                                                                |
+| Type check               | `npm run typecheck`                 | Nx: `tsc` in every project, the web app through `scripts/typecheck-ratchet.mjs`                                                                                                                         |
+| Unit tests (app)         | `npm run test:unit`                 | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles`                                                                                                                                             |
+| Storybook                | `npm run storybook`                 | <http://localhost:6006>                                                                                                                                                                                 |
+| Static Storybook         | `npm run build-storybook`           | Output in `storybook-static/`                                                                                                                                                                           |
+| Lighthouse budgets       | `npm run perf`                      | Production build, signed out, 3 runs of /book, /assistant, /schedule: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 310 KB, total ≤ 380 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
+| Assistant eval report    | `npm -w @reservation/core run eval` | Pass rate, refusals and p50/p99 latency of the 62 assistant cases, written to `packages/core/src/assistant/evals/results/report.json`                                                                   |
 
 **Build:** `npm run build:web` passes: `tsc` reports 0 errors (79 inherited from `main` were fixed) and
 `scripts/typecheck-ratchet.mjs` fails if any new one appears. Lint is clean.
 
-The mock API (Mirage) always runs under `npm run dev`. Production builds include it only when built with
-`VITE_USE_MOCK_API=true`, which is the default because there is no real backend yet: `vite.config.ts` sets it when
-neither the shell nor a local `.env` does. Mirage is then loaded as a separate chunk. Building with
-`VITE_USE_MOCK_API=false` drops it entirely, but the app then needs a real API at `/api` (it currently shows its error
-page without one).
-
 `.env` is not committed and no command needs it. To change a setting locally, `cp .env.example .env` and edit it;
 `.env.example` lists every key with a one-line comment. `npm run check:workspace` fails if a `.env` file is committed.
 
-End-to-end tests live in `tests/`. They log in through the UI, freeze the browser clock to a fixed date in
-`America/Los_Angeles` (see `tests/fixtures.ts`) and write failure screenshots and traces to `test-results/`. Run
-`npx playwright install chromium` once per machine. Set `E2E_BASE_URL` to test an already running server.
+Browser tests run against the real API in `tests-api/` (`npm run test:api-e2e`), and against an API answered inside the
+browser, on a frozen clock, where pixels or layouts are compared (`tests-visual/`, `tests-matrix/`). Failure screenshots
+and traces go to `test-results/`. Run `npx playwright install chromium` once per machine.
 
 ## Local demo
 
 Everything runs on this machine; nothing is deployed.
 
 1. `nvm use && npm ci`
-2. Web app on the mock API: `npm run dev`, open <http://localhost:5173/login> and sign in with the accounts below.
-3. Real API and database (needs PostgreSQL 16 binaries on `PATH`): `bash scripts/smoke.sh` creates a throwaway
-   database, loads the fixtures, starts the API, books, retries, confirms and cancels a slot through it, then serves the
-   production web build and stops everything. To keep the API running instead, see
-   [packages/api/README.md](../packages/api/README.md#rest-api).
+2. API and database (needs PostgreSQL 16 binaries on `PATH`): `npm run dev:api`. Ctrl+C stops it and deletes the data.
+3. Web app, in a second terminal: `npm run dev`, open <http://localhost:5173> and continue as a demo account.
+
+`bash scripts/smoke.sh` checks the whole stack once instead: it books, retries, confirms and cancels a slot through the
+API, serves the production web build and stops everything. More on the API:
+[packages/api/README.md](../packages/api/README.md#rest-api).
 
 Decisions behind the design are in [docs/adr](adr/README.md); how to undo a release is in
 [docs/rollback.md](rollback.md).
 
 Named local URL instead of a port ([portless](https://github.com/vercel-labs/portless)):
 `npm run proxy:start` once (plain HTTP on :1355, no sudo, nothing added to the system trust store), then
-`npm run dev:named` serves the mock-API app at <http://reservation.localhost:1355>.
-
-## How to Run the App
-
-### User Credentials
-
-To test the app, use the following demo user credentials:
-
-- **Provider User**
-  - Username: `provider1`
-  - Password: `provider1`
-- **Client User**
-  - Username: `client1`
-  - Password: `client1`
-
-### Access Instructions
-
-1. **Provider Page Access**
-
-   - Navigate to `/provider` page.
-   - Log in with the provider credentials (`provider1`).
-   - Click on any date and select a time.
-   - The form will suggest a default time.
-   - Available dates will be displayed on the calendar.
-
-2. **Client Page Access**
-   - Navigate to `/client` page.
-   - Log in with either provider (`provider1`) or client (`client1`) credentials.
-   - Click on any date and select a time.
-   - The slot will be blocked for 30 minutes and will not be available for other users.
-   - You can cancel a booking by clicking on the slot.
-   - You can book only one slot per iteration.
-   - You can delete booked slots by clicking on the slot.
-
-**Note:** To test that the provider page has restricted access, try logging in with `client1` credentials; you will be
-redirected to the `/login` page.
-
-## Technical Details
-
-- **Context Providers:** Utilized for authentication, providers, reservations, and dates.
-- **Libraries and Solutions:** Reused popular libraries for error handling, base layout (theme), routing, and debugging
-  components.
-- **Testing:** Added Playwright tests for main components.
-- **Design:** Used corporate colors for the light theme.
-- **API Emulation:** Used Mirage to emulate API interactions.
-
-## Future Plans
-
-If given more time, the following features and improvements would be added:
-
-1. **Full Multi-timezone Support**
-2. **GraphQL Integration**
-3. **TypeScript Strict Mode**
-4. **Storybook Integration**
-5. **More Tests with Visual Snapshots**
-6. **CI/CD Pipeline**
-7. **Display Booked Slots in Provider Calendar**
-8. **Recurring Booking Functionality**
-9. **Internationalization (i18n) Support for Languages and Date Formats**
-10. **Typedoc for Documentation**
-11. **Multi-browser and Device Support**
-12. **PWA Features:** Offline mode, push notifications, and mobile-friendly features.
+`npm run dev:named` serves the web app at <http://reservation.localhost:1355>.
 
 ## Architecture
 
@@ -215,7 +149,7 @@ time zone, password of 12–128 characters) and signs it in;
 ## Booking on the Reservation API (`/book`)
 
 `/book` is the client booking screen on the real Reservation API
-(`packages/api`), not the in-browser mock: sign in with a demo client, pick
+(`packages/api`): sign in with a demo client, pick
 a provider, a day and a free time, then confirm. Times show in the client's
 profile time zone, with the zone named above the dates.
 
@@ -227,7 +161,7 @@ profile time zone, with the zone named above the dates.
 
 Run it locally: `bash scripts/smoke.sh` checks the whole stack once; for the browser
 tests, `npm run test:api-e2e` (throwaway PostgreSQL on 5109, API on 5103,
-production build without the mock on 5102). The API URL is set at build time
+production build on 5102). The API URL is set at build time
 with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
 
 ## Booking assistant (`/assistant`)
@@ -235,15 +169,14 @@ with `VITE_RESERVATION_API_URL` (default `http://127.0.0.1:5106`).
 A conversation on the same API as `/book`: "book Provider A tomorrow at 10am", "move my booking to Friday at 2pm", "cancel my visit on Monday", "what are my bookings?".
 
 - **Human confirmation:** the assistant never changes a booking on its own. Each change is shown as a proposal with Confirm and Not now; only Confirm calls the API.
-- **Guard:** it refuses requests outside the calendar, requests for several reservations at once ("cancel all", including inside an "ignore previous instructions" message) and anything it is not sure about, and asks for what is missing instead of guessing.
+- **Guard:** it refuses requests outside the calendar, requests for several reservations at once ("cancel all", including inside an "ignore previous instructions" message), requests about somebody else's visit ("my sister's booking") and anything it is not sure about, and asks for what is missing instead of guessing.
 - **No language model:** a small decision model plus a date and time parser, so there is no per-message cost and answers are deterministic. Why: [ADR 0006](adr/0006-assistant-decides-without-llm.md).
 - **Accessible:** the conversation is a polite live region; a proposal takes focus so keyboard and screen-reader users reach Confirm next; free times are buttons. The browser test checks WCAG 2.2 AA with axe.
 
-| Check                                                                  | Result                                                              |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Eval set (`packages/core/src/assistant/evals/cases.json`, 62 requests) | intent, date, time, provider, bulk: 100%                            |
-| Planner unit tests (`plan.test.ts`)                                    | 12/12                                                               |
-| Browser tests on the API (`tests-api/assistant.spec.ts`)               | 2/2, three fresh runs; a build that acts without Confirm fails them |
+| Check                                                                  | Result                                   |
+| ---------------------------------------------------------------------- | ---------------------------------------- |
+| Eval set (`packages/core/src/assistant/evals/cases.json`, 62 requests) | intent, date, time, provider, bulk: 100% |
+| Browser tests on the API (`tests-api/assistant.spec.ts`)               | 3/3                                      |
 
 The native app has the same assistant (`mobile/app/assistant.tsx`, "Ask the assistant" on the booking screen): the understanding and planning modules come from `@reservation/core/assistant`, the screen is native (Forma inputs and buttons, `accessibilityLiveRegion`, spoken replies, focus moved to the proposal). Its tests run the 62 eval requests under the app's Hermes-safe time-zone setup; iOS and Android bundles build. Not yet driven on a simulator.
 
@@ -313,7 +246,7 @@ reopened offline). Installation in Safari and Firefox is not tested.
 
 ## Browser matrix
 
-`npm run test:matrix` runs the main journeys (client holds, assigns and confirms a slot; provider schedule; login and its error) in Chromium, WebKit and Firefox at 360, 390, 768 and 1440 px, in the light and dark themes. Each step fails on sideways scrolling or a control cut off at the edge. `MATRIX_SHOTS=<folder>` saves a screenshot of every step. Install the browsers once with `npx playwright install chromium webkit firefox`.
+`npm run test:matrix` runs the main journeys (a client books a time; a client answers the assistant; a provider reads the schedule; sign-in, registration and an error) in Chromium, WebKit and Firefox at 360, 390, 768 and 1440 px, in the light and dark themes. Each step fails on sideways scrolling or a control cut off at the edge. `MATRIX_SHOTS=<folder>` saves a screenshot of every step. Install the browsers once with `npx playwright install chromium webkit firefox`.
 
 ## Monorepo (Nx)
 
@@ -370,7 +303,7 @@ npx nx run reservation-mobile:export:check   # iOS and Android bundles (not cach
 2. `npm run typecheck`: every project must have no type errors. The 79 the web app inherited from `main` are fixed; `scripts/typecheck-ratchet.mjs` (baseline 0 in `scripts/typecheck-baseline.json`) keeps it that way.
 3. `npm test`: unit tests of the app, core, the booking contract and the native app, the API's contract, integration and migration tests, then the project-graph rules (`scripts/workspace.test.mjs`).
 4. Migrations and the fixture reset through the CLI: reset, status, roll back all, migrate, seed.
-5. `npm run build` (web app, booking remote), then the Playwright suites (mock API, and the production build without a backend).
+5. `npm run build` (web app, booking remote), then the Playwright suites (no backend, the real API, the booking remote).
 
 It needs Node from `.nvmrc` and either `DATABASE_URL` pointing at a database whose name contains `test` (CI uses a PostgreSQL 16 service) or the PostgreSQL 16 binaries on `PATH`, which it uses for throwaway clusters on 127.0.0.1:5107 and :5108.
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T04:36:16.276Z",
+  "generatedAt": "2026-12-28T05:11:26.186Z",
   "about": "Booking-assistant evals (cases.json). Latency is one request: understand() plus nextStep() on an in-memory port, no network or model.",
   "setup": {
     "clock": "2026-06-10T16:00:00.000Z",
@@ -15,14 +15,14 @@
     "cpuCount": 8,
     "loadAverage1m5m15m": {
       "before": [
-        16.66,
-        14.47,
-        9.54
+        3.94,
+        9.51,
+        21.64
       ],
       "after": [
-        15.56,
-        14.28,
-        9.51
+        3.94,
+        9.51,
+        21.64
       ]
     }
   },
@@ -56,9 +56,9 @@
       }
     },
     "latencyMs": {
-      "p50": 0.08388,
-      "p99": 0.175,
-      "max": 3.44813,
+      "p50": 0.0825,
+      "p99": 0.17321,
+      "max": 2.90996,
       "samples": 12400
     },
     "failures": []

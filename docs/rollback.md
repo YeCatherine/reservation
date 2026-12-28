@@ -11,7 +11,7 @@ The web app is static files from `vite build`. To go back:
    `git archive <good-sha> | tar -x -C /tmp/rollback && cd /tmp/rollback && npm ci && npx vite build`.
 3. Serve the rebuilt `dist/` and run `bash scripts/smoke.sh` against the checkout you build from.
 
-If the real API is the problem, a build with `VITE_USE_MOCK_API=true` brings the demo back on the mock API with no backend.
+The web app needs the API: if the API is the problem, roll that back (next section). There is no build that runs without it.
 
 ## API
 
