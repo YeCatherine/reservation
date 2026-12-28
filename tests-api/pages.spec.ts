@@ -7,6 +7,15 @@ const PAGES = ['/book', '/assistant', '/schedule', '/no-such-page'];
 
 /** WCAG 2.2 A and AA, plus the structure screen-reader users rely on. */
 async function expectAccessible(page: Page, label: string) {
+  // Even a 0.01 ms transition lasts a frame or two, with colours in between.
+  await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    let still = 0;
+    while (still < 3) {
+      await frame();
+      still = document.getAnimations().length ? 0 : still + 1;
+    }
+  });
   const wcag = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
