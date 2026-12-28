@@ -4,6 +4,7 @@ import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   findNodeHandle,
+  Keyboard,
   ScrollView,
   StyleSheet,
   View,
@@ -82,6 +83,8 @@ export default function Assistant() {
         port
       );
       decision.current = turn;
+      // The keyboard would cover Confirm on a small phone.
+      if (turn.step.kind === 'confirm') Keyboard.dismiss();
       setStep(turn.step);
       say('assistant', turn.step.text);
     } catch {
