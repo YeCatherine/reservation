@@ -5,12 +5,10 @@ import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
-import Divider from '@mui/material/Divider';
 import Typography from '@mui/material/Typography';
 import Drawer from '@mui/material/Drawer';
 import MenuIcon from '@mui/icons-material/Menu';
 import ToggleColorMode from './components/ToggleColorMode';
-import LoginSection from '../Auth/LoginSection';
 import { Link } from 'react-router-dom';
 
 interface AppAppBarProps {
@@ -20,8 +18,9 @@ interface AppAppBarProps {
 
 const projectName = 'Scheduling App';
 const links = [
-  { title: 'Provider', href: '/provider' },
-  { title: 'Client', href: '/client' },
+  { title: 'Book', href: '/book' },
+  { title: 'Assistant', href: '/assistant' },
+  { title: 'Schedule', href: '/schedule' },
 ];
 
 function AppAppBar({ mode, toggleColorMode }: AppAppBarProps) {
@@ -92,7 +91,7 @@ function AppAppBar({ mode, toggleColorMode }: AppAppBarProps) {
                     size="small"
                     sx={{ py: '6px', px: '12px', color: 'text.primary' }}
                   >
-                    Demo {link.title}
+                    {link.title}
                   </Button>
                 ))}
               </Box>
@@ -105,7 +104,6 @@ function AppAppBar({ mode, toggleColorMode }: AppAppBarProps) {
               }}
             >
               <ToggleColorMode mode={mode} toggleColorMode={toggleColorMode} />
-              <LoginSection />
             </Box>
             <Box sx={{ display: { sm: '', md: 'none' } }}>
               <Button
@@ -155,8 +153,6 @@ function AppAppBar({ mode, toggleColorMode }: AppAppBarProps) {
                       {link.title}
                     </Button>
                   ))}
-                  <Divider />
-                  <LoginSection />
                 </Box>
               </Drawer>
             </Box>

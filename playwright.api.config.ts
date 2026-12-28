@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * The web app against the real Reservation API: a production build without
- * the mock API (served on 127.0.0.1:5102) and the API on :5103 backed by a
+ * The web app against the real Reservation API: a production build
+ * (served on 127.0.0.1:5102) and the API on :5103 backed by a
  * throwaway PostgreSQL on :5109 (scripts/serve-api-e2e.sh). Tests share
  * that database, so they run one at a time.
  */
@@ -41,7 +41,7 @@ export default defineConfig({
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     },
     {
-      command: `VITE_USE_MOCK_API=false VITE_RESERVATION_API_URL=${API_URL} npx vite build --outDir ${OUT} --emptyOutDir && npx vite preview --outDir ${OUT} --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
+      command: `VITE_RESERVATION_API_URL=${API_URL} npx vite build --outDir ${OUT} --emptyOutDir && npx vite preview --outDir ${OUT} --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${WEB_PORT}`,
       reuseExistingServer: false,
       timeout: 120_000,

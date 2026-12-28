@@ -7,7 +7,6 @@ import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { mockApiEnabled } from '../../../mock/enabled';
 
 export default function FAQ() {
   const [expanded, setExpanded] = React.useState<string | false>(false);
@@ -31,7 +30,7 @@ export default function FAQ() {
       }}
     >
       <Typography
-        component="h3"
+        component="h2"
         variant="h4"
         color="text.secondary"
         sx={{
@@ -42,35 +41,6 @@ export default function FAQ() {
         Frequently asked questions
       </Typography>
       <Box sx={{ width: '100%' }}>
-        {/* Demo accounts exist only in the mock API's seed data. */}
-        {mockApiEnabled && (
-          <Accordion
-            expanded={expanded === 'panel1'}
-            onChange={handleChange('panel1')}
-          >
-            <AccordionSummary
-              expandIcon={<ExpandMoreIcon />}
-              aria-controls="panel1d-content"
-              id="panel1d-header"
-            >
-              <Typography component="h3" variant="subtitle2">
-                How to authorize ?
-              </Typography>
-            </AccordionSummary>
-            <AccordionDetails>
-              <Typography
-                variant="body2"
-                gutterBottom
-                sx={{ maxWidth: { sm: '100%', md: '70%' } }}
-              >
-                You can use username <strong>`client1`</strong> and password{' '}
-                <strong>`client1`</strong> to authorize as client or you can use
-                username <strong>`provider1`</strong> and password{' '}
-                <strong>`provider1`</strong> to authorize as provider
-              </Typography>
-            </AccordionDetails>
-          </Accordion>
-        )}
         <Accordion
           expanded={expanded === 'panel2'}
           onChange={handleChange('panel2')}
@@ -90,8 +60,8 @@ export default function FAQ() {
               gutterBottom
               sx={{ maxWidth: { sm: '100%', md: '70%' } }}
             >
-              1. React, Typescript, MUI, Vite. 2. MirageJS for mocking API. 3.
-              Dayjs for date manipulations. 4.Playwright for testing
+              React, TypeScript, MUI and Vite on the web; Expo on phones; a
+              NestJS API on PostgreSQL; Playwright and Vitest for testing.
             </Typography>
           </AccordionDetails>
         </Accordion>

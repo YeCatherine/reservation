@@ -1,6 +1,6 @@
 /**
- * Lighthouse CI for the Reservation web app: a production build with the
- * in-browser mock API (no backend, no network), three runs per page,
+ * Lighthouse CI for the Reservation web app: a production build, signed
+ * out (no API is running), three runs per page,
  * mobile emulation with simulated throttling. Budgets sit just above what
  * this build measured. A heavier bundle, a layout shift or an accessibility
  * regression fails `npm run perf`; score and LCP only warn because
@@ -17,10 +17,10 @@ const out = 'test-results/lh-dist';
 module.exports = {
   ci: {
     collect: {
-      startServerCommand: `VITE_USE_MOCK_API=true npx vite build --outDir ${out} --emptyOutDir && npx vite preview --outDir ${out} --port ${port} --strictPort --host 127.0.0.1`,
+      startServerCommand: `npx vite build --outDir ${out} --emptyOutDir && npx vite preview --outDir ${out} --port ${port} --strictPort --host 127.0.0.1`,
       startServerReadyPattern: 'Local',
       startServerReadyTimeout: 180000,
-      url: [`${base}/login`, `${base}/client`, `${base}/provider`],
+      url: [`${base}/book`, `${base}/assistant`, `${base}/schedule`],
       numberOfRuns: 3,
       settings: { chromeFlags: '--headless=new --no-sandbox' },
     },

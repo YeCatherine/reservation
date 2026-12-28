@@ -55,12 +55,11 @@ step "builds"
 # Web app (tsc, vite build) and the booking remote.
 npm run build
 
-step "browser tests (mock API, and production build without a backend)"
+step "browser tests (production build without a backend)"
 npx playwright install ${CI:+--with-deps} chromium
-npm run test:e2e
 npm run test:nobackend
 
-step "browser tests on the Reservation API (/book)"
+step "browser tests on the Reservation API"
 npm run test:api-e2e
 
 step "booking micro-frontend: remote, fallback and rollback in the browser"

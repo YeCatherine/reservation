@@ -59,7 +59,7 @@ export default defineConfig({
       timeout: 180_000,
     },
     {
-      command: `VITE_USE_MOCK_API=false VITE_RESERVATION_API_URL=${API_URL} VITE_BOOKING_REMOTE_URL=${REMOTE_URL} VITE_BOOKING_REMOTE_TIMEOUT_MS=3000 npx vite build --outDir ${OUT} --emptyOutDir && npx vite preview --outDir ${OUT} --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
+      command: `VITE_RESERVATION_API_URL=${API_URL} VITE_BOOKING_REMOTE_URL=${REMOTE_URL} VITE_BOOKING_REMOTE_TIMEOUT_MS=3000 npx vite build --outDir ${OUT} --emptyOutDir && npx vite preview --outDir ${OUT} --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
       url: `http://127.0.0.1:${WEB_PORT}`,
       reuseExistingServer: false,
       timeout: 180_000,

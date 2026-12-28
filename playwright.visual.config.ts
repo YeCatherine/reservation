@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Visual regression for the app's pages on the mock API with a frozen
- * clock (tests/fixtures.ts). Baselines are committed per platform under
+ * Visual regression for the app's pages with a frozen clock and the API
+ * answered in the browser (tests-visual/stubApi.ts). Baselines are committed per platform under
  * tests-visual/__screenshots__/<platform>/: they are rendered by this
  * machine's Chromium and fonts, so another OS (or CI image) keeps its own
  * set, made with --update-snapshots there.
@@ -44,7 +44,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort --host 127.0.0.1`,
+    command: `VITE_RESERVATION_API_URL=http://127.0.0.1:${PORT}/stub-api npx vite --port ${PORT} --strictPort --host 127.0.0.1`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
     timeout: 60_000,

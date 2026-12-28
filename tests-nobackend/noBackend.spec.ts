@@ -1,75 +1,60 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * Production build with VITE_USE_MOCK_API=false and no backend: the static
- * preview server answers /api/* with index.html. The app must explain the
- * problem instead of crashing, and must not advertise demo accounts.
+ * A production build whose API is not running: every page must open and say
+ * what is wrong instead of crashing or failing silently.
  */
+const UNREACHABLE = /booking service cannot be reached/;
+
 test.beforeEach(async ({ page }) => {
   page.on('dialog', (dialog) => {
     throw new Error(`unexpected browser dialog: ${dialog.message()}`);
   });
 });
 
-test('the home page renders without the crash screen or demo logins', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await expect(
-    page.getByRole('heading', { name: 'Frequently asked questions' })
-  ).toBeVisible();
-  await expect(page.getByText('Something went wrong')).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'How to authorize ?' })
-  ).toHaveCount(0);
-  await expect(page.getByText('client1')).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: /Authorize as Demo/ })
-  ).toHaveCount(0);
+test('every page renders without the crash screen', async ({ page }) => {
+  for (const path of ['/book', '/assistant', '/schedule']) {
+    await page.goto(path);
+    await expect(page.getByLabel('Handle')).toBeVisible();
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  }
 });
 
-test('an API failure is reported as a readable, persistent error', async ({
-  page,
-}) => {
-  // The client page loads providers on arrival (the login page loads none).
-  await page.goto('/client');
-  const alert = page
-    .getByRole('alert')
-    .filter({ hasText: 'The booking server sent an unexpected response' });
+test('signing in says that the service cannot be reached', async ({ page }) => {
+  await page.goto('/book');
+  await page.getByLabel('Handle').fill('someone');
+  await page.getByLabel('Password').fill('secret-123456');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(UNREACHABLE);
+  await expect(page).toHaveURL(/\/book$/);
+});
+
+test('a demo account says the same', async ({ page }) => {
+  await page.goto('/schedule');
+  await page.getByRole('button', { name: 'Continue as Provider A' }).click();
+  await expect(page.getByRole('alert')).toContainText(UNREACHABLE);
+});
+
+test('someone already signed in sees a persistent error', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'reservation.session.v1',
+      JSON.stringify({
+        token: 'x',
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        user: {
+          id: '00000000-0000-4000-8000-000000000011',
+          handle: 'client1',
+          displayName: 'Client One',
+          role: 'client',
+          timezone: 'America/Los_Angeles',
+        },
+      })
+    )
+  );
+  await page.goto('/book');
+  const alert = page.getByRole('alert').filter({ hasText: UNREACHABLE });
   await expect(alert).toBeVisible();
-  // Not the 500 ms default: still there two seconds later.
   await page.waitForTimeout(2000);
   await expect(alert).toBeVisible();
-});
-
-test('logging in explains that the server answered unexpectedly', async ({
-  page,
-}) => {
-  await page.goto('/login');
-  await page.getByLabel('Username').fill('someone');
-  await page.getByLabel('Password').fill('secret-123');
-  await page.getByRole('button', { name: 'Login' }).click();
-  await expect(
-    page.locator('form').getByRole('alert').filter({
-      hasText:
-        'The booking server sent an unexpected response. Please try again later.',
-    })
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
-test('a missing server (network error) is reported as unreachable', async ({
-  page,
-}) => {
-  await page.route('**/api/**', (route) => route.abort('connectionrefused'));
-  await page.goto('/login');
-  await page.getByLabel('Username').fill('someone');
-  await page.getByLabel('Password').fill('secret-123');
-  await page.getByRole('button', { name: 'Login' }).click();
-  await expect(
-    page
-      .locator('form')
-      .getByRole('alert')
-      .filter({ hasText: "Can't reach the booking server." })
-  ).toBeVisible();
 });

@@ -109,5 +109,5 @@ self.addEventListener('fetch', (event) => {
       )
     );
   }
-  // Everything else (the mock API's /api, other files) goes to the network.
+  // Everything else (API answers, other files) goes to the network.
 });

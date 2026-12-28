@@ -1,4 +1,4 @@
-import { dayOfMonth, expect, loginAs, test } from '../tests/fixtures';
+import { expect, stubApi, test } from './stubApi';
 
 /**
  * Screens a user sees, compared pixel for pixel with the committed
@@ -6,37 +6,52 @@ import { dayOfMonth, expect, loginAs, test } from '../tests/fixtures';
  * intended change, then review the new images in the diff).
  */
 test.describe('pages', () => {
-  test('landing', async ({ page }) => {
+  test('sign-in', async ({ page }) => {
+    await stubApi(page);
     await page.goto('/');
-    await expect(page.getByRole('heading').first()).toBeVisible();
-    await expect(page).toHaveScreenshot('landing.png', { fullPage: true });
+    await expect(page.getByLabel('Handle')).toBeVisible();
+    await expect(page).toHaveScreenshot('sign-in.png', { fullPage: true });
   });
 
-  test('login', async ({ page }) => {
-    await page.goto('/login');
-    await expect(page.getByLabel('Username')).toBeVisible();
-    await expect(page).toHaveScreenshot('login.png', { fullPage: true });
-  });
-
-  test('provider availability', async ({ page }) => {
-    await loginAs(page, 'provider');
-    await expect(page.getByRole('grid').first()).toBeVisible();
-    await expect(page).toHaveScreenshot('provider.png', { fullPage: true });
-  });
-
-  test('client booking day', async ({ page }) => {
-    await loginAs(page, 'client');
-    await page
-      .getByRole('gridcell', { name: dayOfMonth(2), exact: true })
-      .click();
-    await expect(page.getByText('Friday, June 12, 2026')).toBeVisible();
-    await expect(page).toHaveScreenshot('client-day.png', { fullPage: true });
-  });
-
-  test('landing in dark mode', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark' });
+  test('sign-in in dark mode', async ({ page, isMobile }) => {
+    await stubApi(page);
     await page.goto('/');
-    await expect(page.getByRole('heading').first()).toBeVisible();
-    await expect(page).toHaveScreenshot('landing-dark.png', { fullPage: true });
+    const toggle = page.getByRole('button', { name: 'Dark theme' });
+    if (!(await toggle.first().isVisible()))
+      await page.getByRole('button', { name: 'menu' }).click();
+    await toggle.locator('visible=true').first().click();
+    if (!isMobile) await page.keyboard.press('Escape');
+    await expect(page.locator('.MuiDrawer-root')).toBeHidden();
+    await expect(page).toHaveScreenshot('sign-in-dark.png', { fullPage: true });
+  });
+
+  test('booking day with a time chosen', async ({ page }) => {
+    await stubApi(page, 'client');
+    await page.goto('/book');
+    await page.getByRole('button', { name: 'Thu 11 June' }).click();
+    await page.getByRole('button', { name: '9:15 AM', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'Confirm booking at 9:15 AM' })
+    ).toBeEnabled();
+    await expect(page).toHaveScreenshot('book-day.png', { fullPage: true });
+  });
+
+  test('provider week', async ({ page }) => {
+    await stubApi(page, 'provider');
+    await page.goto('/schedule');
+    await expect(page.getByText(/Booked/).first()).toBeVisible();
+    await expect(page).toHaveScreenshot('schedule.png', { fullPage: true });
+  });
+
+  test('assistant proposal', async ({ page }) => {
+    await stubApi(page, 'client');
+    await page.goto('/assistant');
+    const message = page.getByRole('textbox', { name: 'Message' });
+    await message.fill("I can't come tomorrow");
+    await message.press('Enter');
+    await expect(
+      page.getByRole('region', { name: 'Proposed change' })
+    ).toContainText('Cancel your visit on Thursday 11 June, 10:00');
+    await expect(page).toHaveScreenshot('assistant.png', { fullPage: true });
   });
 });

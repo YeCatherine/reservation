@@ -8,7 +8,7 @@ import { BOOKING_REMOTE_URL } from '../remote/config.ts';
 const RemoteBooking = lazy(() => import('../remote/RemoteBooking.tsx'));
 
 /**
- * Client booking against the Reservation API (not the mock API). With
+ * Client booking against the Reservation API. With
  * VITE_BOOKING_REMOTE_URL set the screen comes from the booking remote,
  * with the built-in one as its fallback; otherwise the built-in one.
  */

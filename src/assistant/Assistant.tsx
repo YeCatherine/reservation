@@ -233,6 +233,9 @@ export default function Assistant() {
 
   return (
     <Stack spacing={2} sx={{ maxWidth: 720, mx: 'auto' }}>
+      <Typography component="h1" variant="h4">
+        Booking assistant
+      </Typography>
       <Typography variant="body2" color="text.secondary">
         Ask in your own words. I only change a booking after you confirm it.
       </Typography>
@@ -286,6 +289,7 @@ export default function Assistant() {
               </Button>
               <Button
                 disabled={busy}
+                sx={{ whiteSpace: 'nowrap' }}
                 onClick={() => {
                   decision.current?.decline();
                   decision.current = null;
@@ -322,6 +326,15 @@ export default function Assistant() {
           type="submit"
           variant="contained"
           disabled={busy || !draft.trim()}
+          sx={{
+            // As on /book: the theme's gradient stays on when disabled.
+            '&.Mui-disabled': {
+              background: 'none',
+              bgcolor: 'action.disabledBackground',
+              color: 'text.secondary',
+              boxShadow: 'none',
+            },
+          }}
         >
           Send
         </Button>

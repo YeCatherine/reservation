@@ -1,5 +1,5 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { dayOfMonth, expect, loginAs, test } from '../tests/fixtures';
+import { expect, stubApi, test } from '../tests-visual/stubApi';
 
 const shots = process.env.MATRIX_SHOTS;
 
@@ -53,55 +53,61 @@ async function darkTheme(page: Page) {
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`${theme} theme`, () => {
-    test('a client holds, assigns and confirms a slot', async ({
-      page,
-    }, info) => {
-      await loginAs(page, 'client');
+    test('a client books a time', async ({ page }, info) => {
+      await stubApi(page, 'client');
+      await page.goto('/book');
       if (theme === 'dark') await darkTheme(page);
-      await step(page, info, `${theme}-client`);
-
-      await page
-        .getByRole('gridcell', { name: dayOfMonth(2), exact: true })
-        .click();
-      await expect(page.getByText('Friday, June 12, 2026')).toBeVisible();
-      const slot = page.getByRole('button', { name: '08:30 - 08:45' });
-      await expect(slot).toBeEnabled();
-      // A booked slot stays unavailable in every browser.
+      await page.getByRole('button', { name: 'Thu 11 June' }).click();
+      // A booked time stays unavailable in every browser.
       await expect(
-        page.getByRole('button', { name: '08:15 - 08:30' })
+        page.getByRole('button', { name: '10:00 AM, taken' })
       ).toBeDisabled();
-      await slot.click();
+      await step(page, info, `${theme}-book`);
+      await page.getByRole('button', { name: '9:15 AM', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Confirm booking at 9:15 AM' })
+        .click();
+      await expect(
+        page.locator('#booking-notice').getByRole('alert')
+      ).toContainText('9:15 AM with Provider A');
+      await step(page, info, `${theme}-booked`);
+    });
 
-      const held = page
-        .getByRole('listitem')
-        .filter({ hasText: 'Reserved time: 08:30 - 08:45' });
-      await expect(held).toContainText('Status: reserved');
-      await held.getByRole('button', { name: 'provider1' }).click();
-      await step(page, info, `${theme}-client-held`);
-      await held.getByRole('button', { name: 'Confirm' }).click();
-      const dialog = page.getByRole('dialog', {
-        name: 'Confirm Your Reservation',
-      });
-      await dialog.getByRole('button', { name: 'Confirm' }).click();
-      await expect(held).toContainText('Status: booked');
-      await step(page, info, `${theme}-client-booked`);
+    test('a client asks the assistant', async ({ page }, info) => {
+      await stubApi(page, 'client');
+      await page.goto('/assistant');
+      if (theme === 'dark') await darkTheme(page);
+      const message = page.getByRole('textbox', { name: 'Message' });
+      await message.fill("I can't come tomorrow");
+      await message.press('Enter');
+      await expect(
+        page.getByRole('region', { name: 'Proposed change' })
+      ).toContainText('Cancel your visit on Thursday 11 June, 10:00');
+      await step(page, info, `${theme}-assistant`);
     });
 
     test('a provider sees their schedule', async ({ page }, info) => {
-      await loginAs(page, 'provider');
+      await stubApi(page, 'provider');
+      await page.goto('/schedule');
       if (theme === 'dark') await darkTheme(page);
-      await expect(page.getByText('Working Schedule')).toBeVisible();
-      await step(page, info, `${theme}-provider`);
+      await expect(page.getByText(/Booked/).first()).toBeVisible();
+      // The week grid scrolls inside its own box; the agenda must just fit.
+      await page.getByRole('button', { name: 'Agenda' }).click();
+      await step(page, info, `${theme}-schedule`);
     });
   });
 }
 
-test('the login page and its errors', async ({ page }, info) => {
-  await page.goto('/login');
-  await step(page, info, 'login');
-  await page.getByLabel('Username').fill('nobody');
+test('the sign-in form and its errors', async ({ page }, info) => {
+  await stubApi(page);
+  await page.goto('/book');
+  await step(page, info, 'sign-in');
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await step(page, info, 'register');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Handle').fill('nobody');
   await page.getByLabel('Password').fill('wrong');
-  await page.getByRole('button', { name: 'Login', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await step(page, info, 'login-error');
+  await step(page, info, 'sign-in-error');
 });

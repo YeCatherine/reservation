@@ -49,12 +49,12 @@ pids+=($!)
 wait_for "http://127.0.0.1:$api_port/health"
 API="http://127.0.0.1:$api_port" node scripts/smoke-api.mjs
 
-echo "== web app: production build with the mock API, served on :$web_port"
-VITE_USE_MOCK_API=true npx vite build --outDir "$dir/web" --emptyOutDir --logLevel error
+echo "== web app: production build, served on :$web_port"
+VITE_RESERVATION_API_URL="http://127.0.0.1:$api_port" npx vite build --outDir "$dir/web" --emptyOutDir --logLevel error
 npx vite preview --outDir "$dir/web" --port "$web_port" --strictPort --host 127.0.0.1 >"$dir/web.log" 2>&1 &
 pids+=($!)
-wait_for "http://127.0.0.1:$web_port/login"
-for path in /login /client /provider /no-such-page; do
+wait_for "http://127.0.0.1:$web_port/book"
+for path in /book /assistant /schedule /no-such-page; do
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$web_port$path")"
   [ "$code" = 200 ] || { echo "FAIL web $path -> $code" >&2; exit 1; }
   echo "ok   web $path"

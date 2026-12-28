@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "vite --host",
+    "dev:api": "bash scripts/dev-api.sh",
     "dev:named": "portless reservation vite",
     "proxy:start": "portless proxy start -p 1355 --no-tls --skip-trust",
     "build": "nx run-many -t build",
@@ -18,15 +19,12 @@
     "prepare": "husky",
     "format": "prettier --write .",
     "test": "nx run-many -t test && npm run check:workspace",
-    "test:e2e": "playwright test",
     "test:unit": "vitest run",
     "typecheck": "nx run-many -t typecheck",
     "affected": "nx affected -t lint typecheck test",
     "graph": "nx graph",
     "check:workspace": "node --test scripts/workspace.test.mjs",
     "test:nobackend": "playwright test -c playwright.nobackend.config.ts",
-    "test:ui": "playwright test --ui",
-    "test:gen": "npx playwright codegen",
     "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006",
     "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build",
     "test:matrix": "playwright test -c playwright.matrix.config.ts",
@@ -44,17 +42,12 @@
     "@mui/icons-material": "^5.15.18",
     "@mui/lab": "^5.0.0-alpha.170",
     "@mui/material": "^5.15.18",
-    "@mui/x-date-pickers": "^7.5.0",
     "@types/date-fns": "^2.6.0",
-    "axios": "^1.7.1",
     "date-fns": "^3.6.0",
     "dayjs": "^1.11.11",
-    "miragejs": "^0.1.48",
-    "nanoid": "^5.0.7",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^7.18.8",
-    "react-toastify": "^10.0.5"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",
@@ -116,9 +109,6 @@
           "production",
           "^production",
           {
-            "env": "VITE_USE_MOCK_API"
-          },
-          {
             "env": "VITE_RESERVATION_API_URL"
           },
           {
@@ -164,7 +154,7 @@
       "e2e": {
         "executor": "nx:run-commands",
         "options": {
-          "command": "playwright test",
+          "command": "playwright test -c playwright.api.config.ts",
           "cwd": "{projectRoot}"
         },
         "cache": false
