@@ -51,7 +51,7 @@ providers and clients.
 | Unit tests (app)         | `npm run test:unit`                 | Vitest over `src/**/*.test.ts(x)`, `TZ=America/Los_Angeles`                                                                                                                                             |
 | Storybook                | `npm run storybook`                 | <http://localhost:6006>                                                                                                                                                                                 |
 | Static Storybook         | `npm run build-storybook`           | Output in `storybook-static/`                                                                                                                                                                           |
-| Lighthouse budgets       | `npm run perf`                      | Production build, signed out, 3 runs of /book, /assistant, /schedule: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 310 KB, total ≤ 380 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
+| Lighthouse budgets       | `npm run perf`                      | Production build, signed out, 3 runs of /book, /assistant, /schedule: accessibility and best practices 100, CLS ≤ 0.1, script ≤ 180 KB, total ≤ 235 KB (fail); performance ≥ 0.9 and LCP ≤ 2.5 s (warn) |
 | Assistant eval report    | `npm -w @reservation/core run eval` | Pass rate, refusals and p50/p99 latency of the 62 assistant cases, written to `packages/core/src/assistant/evals/results/report.json`                                                                   |
 
 **Build:** `npm run build:web` passes: `tsc` reports 0 errors (79 inherited from `main` were fixed) and
