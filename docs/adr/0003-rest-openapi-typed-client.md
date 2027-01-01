@@ -4,7 +4,7 @@ Status: Accepted · Date: 2026-12-16
 
 ## Context
 
-The web app talked to a Mirage mock with hand-written shapes. The plan asks for NestJS REST endpoints with validation and typed clients.
+The web app talked to a Mirage mock with hand-written shapes. The goal is NestJS REST endpoints with validation and typed clients.
 
 ## Decision
 
